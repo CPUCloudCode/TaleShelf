@@ -74,7 +74,12 @@ test(
 
       // "Discover everything" lists books next to films and series.
       await me.page.goto('/search');
-      await expect(me.page.getByRole('link', { name: 'Bücher', exact: true })).toBeVisible();
+      // The footer has a link of the same name.
+      await expect(
+        me.page
+          .getByRole('navigation', { name: 'Suchbereich' })
+          .getByRole('link', { name: 'Bücher', exact: true }),
+      ).toBeVisible();
       await expect(me.page.getByRole('heading', { name: 'Bücher im Trend' })).toBeVisible();
       await me.page.screenshot({ path: test.info().outputPath('search-books.png') });
       expect(errors).toEqual([]);
