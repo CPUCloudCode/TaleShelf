@@ -630,6 +630,11 @@
 .credits-table td.col-score {
   font-size: 14px;
 }
+/* Long roles wrap: kept on one line, they make the table wider than a phone. */
+.credits-table .lib-meta {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .company-header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

@@ -307,9 +307,11 @@
 .fact-links a:hover {
   text-decoration: underline;
 }
+/* One section with wide content must not stretch the others past the edge of the screen. */
 .detail-content {
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px;
 }
 .detail-section h2 {

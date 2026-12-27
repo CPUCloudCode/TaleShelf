@@ -344,3 +344,48 @@ test(
     await me.context.close();
   },
 );
+
+test('nothing on a person page is cut off on a phone', { tag: '@tmdb' }, async ({ page }) => {
+  test.setTimeout(120000);
+  // Gerard Butler: his long roles once stretched the posters past the edge, out of reach.
+  for (const width of [320, 412, 768]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const [tab, ready] of [
+      ['', '.credits-table'],
+      ['?tab=stats', '.pi-chart svg'],
+      ['?tab=ratings', '.person-ratings'],
+    ] as const) {
+      await page.goto('/person/17276' + tab);
+      await expect(page.locator(ready).first()).toBeVisible();
+      // The timeline as a table, the widest part of this tab.
+      if (tab === '?tab=stats') await page.locator('.pi-head button').click();
+      const cut = await page.locator('.person-main').evaluate((main) => {
+        const edge = main.getBoundingClientRect().right + 1;
+        // What scrolls sideways by itself may be wider.
+        const scrolls = (item: Element | null): boolean =>
+          !!item &&
+          item !== main &&
+          (['auto', 'scroll'].includes(getComputedStyle(item).overflowX) ||
+            scrolls(item.parentElement));
+        return [...main.querySelectorAll('*')]
+          .filter(
+            (item) =>
+              item.getBoundingClientRect().right > edge &&
+              item.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+              !scrolls(item),
+          )
+          .map((item) => item.tagName + '.' + item.getAttribute('class'))
+          .slice(0, 5);
+      });
+      expect(cut, tab + ' at ' + width).toEqual([]);
+      if (width === 412 && !tab) {
+        await page.locator('.person-tabs').evaluate((tabs) => tabs.scrollIntoView());
+        await page.evaluate(() => window.scrollBy(0, -80));
+        await page.screenshot({ path: 'test-results/person-phone.png' });
+        await page.locator('.credits-table').evaluate((table) => table.scrollIntoView());
+        await page.evaluate(() => window.scrollBy(0, -80));
+        await page.screenshot({ path: 'test-results/person-phone-credits.png' });
+      }
+    }
+  }
+});
