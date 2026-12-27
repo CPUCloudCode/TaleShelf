@@ -29,6 +29,7 @@ import {
   PARTY_GUEST_OPTIONS_MAX,
   PARTY_INVITEES_MAX,
   PARTY_POLL_MAX,
+  defaultLocale,
   inviteAnswerInput,
   inviteMailActionInput,
   isLocale,
@@ -39,7 +40,9 @@ import {
   partyMailInput,
   partyResponseInput,
   partyUpdateInput,
+  tmdbLanguages,
   type InviteMailActionResult,
+  type InvitePreview,
   type Locale,
   type PartyInviteView,
   type PartyResponse,
@@ -1299,6 +1302,53 @@ export class PartiesService {
     if (!invitee) throw new NotFoundException('Einladung nicht gefunden.');
     return { party, invitee };
   }
+  /**
+   * What a messenger shows next to the link, in the host's language. It keeps a copy for good and
+   * shows it to a whole group: place, message, answers and the name on a personal link stay out.
+   */
+  async invitePreview(token: string): Promise<InvitePreview> {
+    const party = TOKEN.test(token)
+      ? await this.db.watchParty.findFirst({
+          where: {
+            OR: [{ inviteToken: token }, { invitees: { some: { tokenHash: hashToken(token) } } }],
+          },
+          select: {
+            mediaId: true,
+            season: true,
+            startsAt: true,
+            kind: true,
+            cancelledAt: true,
+            host: { select: { displayName: true, locale: true, timezone: true } },
+            _count: { select: { options: true } },
+          },
+        })
+      : null;
+    if (!party) throw new NotFoundException('Einladung nicht gefunden.');
+    const locale = isLocale(party.host.locale) ? party.host.locale : defaultLocale;
+    const media = mediaCard(
+      await this.db.media.findUniqueOrThrow({
+        where: { id: party.mediaId },
+        include: mediaInclude(tmdbLanguages[locale]),
+      }),
+    );
+    return {
+      host: party.host.displayName,
+      locale,
+      timezone: knownZone(party.host.timezone) ?? FALLBACK_ZONE,
+      kind: party.kind === 'CINEMA' ? 'CINEMA' : 'HOME',
+      title: media.title,
+      season: party.season,
+      startsAt: party.startsAt?.toISOString() ?? null,
+      poll: !party.startsAt && party._count.options > 0,
+      state: party.cancelledAt
+        ? 'CANCELLED'
+        : party.startsAt && party.startsAt.getTime() < Date.now() - RUNNING_MS
+          ? 'PAST'
+          : 'OPEN',
+      posterPath: media.posterPath,
+      backdropPath: media.backdropPath,
+    };
+  }
   /** What a link shows: no names of other guests, only how many answered what. */
   async inviteView(
     token: string,
@@ -1743,6 +1793,13 @@ class InvitesController {
   async view(@Req() req: Request, @Param('token') token: string): Promise<PartyInviteView> {
     const session = await this.auth.session(req);
     return this.parties.inviteView(token, session?.userId ?? null, requestLanguage(req));
+  }
+  /** Link preview in messengers; the web server reads it for the head of the page. */
+  @Get(':token/preview')
+  @Header('cache-control', 'no-store')
+  @Header('x-robots-tag', 'noindex')
+  preview(@Param('token') token: string): Promise<InvitePreview> {
+    return this.parties.invitePreview(token);
   }
   /** Answer, date suggestion and/or poll votes; the shared link needs a name. */
   @SessionlessWrite()
