@@ -226,10 +226,26 @@ class UsersController {
     @Param('username') username: string,
   ): Promise<PublicProfile> {
     const { owner, viewerId, isSelf, access } = await this.owner(req, username, undefined, true);
+    // Private profiles are in none of the lists, so they do not count either.
+    const listed = { visibility: { not: 'PRIVATE' as const } };
     const [followers, following, friends, relation, friendship] = await Promise.all([
-      access.social ? this.db.follow.count({ where: { followingId: owner.id } }) : 0,
-      access.social ? this.db.follow.count({ where: { followerId: owner.id } }) : 0,
-      access.social ? this.db.friendship.count({ where: acceptedWith(owner.id) }) : 0,
+      access.social
+        ? this.db.follow.count({ where: { followingId: owner.id, follower: listed } })
+        : 0,
+      access.social
+        ? this.db.follow.count({ where: { followerId: owner.id, following: listed } })
+        : 0,
+      access.social
+        ? this.db.friendship.count({
+            where: {
+              acceptedAt: { not: null },
+              OR: [
+                { requesterId: owner.id, recipient: listed },
+                { recipientId: owner.id, requester: listed },
+              ],
+            },
+          })
+        : 0,
       viewerId && !isSelf
         ? Promise.all([
             this.db.follow.findUnique({
@@ -488,8 +504,15 @@ class UsersController {
               },
             })
           ).map((row) => (direction === 'followers' ? row.follower : row.following));
-    // Only people the viewer may see are listed.
-    const visible = await visibleTo(this.db, viewerId, users);
+    // Name and picture of a friends-only profile are open to everyone, as in the search; what is
+    // on the profile stays protected there. Only private profiles and blocked people are left out.
+    const visible = await visibleTo(
+      this.db,
+      viewerId,
+      users.map((user) =>
+        user.visibility === 'FOLLOWERS' ? { ...user, visibility: 'PUBLIC' as const } : user,
+      ),
+    );
     return {
       items: visible
         .slice((page - 1) * PEOPLE_PAGE, page * PEOPLE_PAGE)

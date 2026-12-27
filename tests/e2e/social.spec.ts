@@ -2451,3 +2451,64 @@ test(
     }
   },
 );
+
+test('social lists show friends-only people, their profile stays protected', async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(180000);
+  const me = await member(browser, request);
+  const reserved = await member(browser, request);
+  const other = await member(browser, request);
+  const hide = (visibility: string) =>
+    reserved.page.request.patch('/api/me/preferences', {
+      headers: reserved.headers,
+      data: { visibility },
+    });
+  const names = async (viewer: typeof me, list: string) =>
+    (
+      await viewer.page.request
+        .get('/api/users/' + me.username + '/' + list)
+        .then((response) => response.json())
+    ).items.map((user: { username: string }) => user.username);
+  try {
+    expect((await hide('FOLLOWERS')).ok()).toBe(true);
+    for (const [from, to] of [
+      [me, reserved],
+      [reserved, me],
+      [me, other],
+    ] as const)
+      expect(
+        (
+          await from.page.request.put('/api/users/' + to.username + '/follow', {
+            headers: from.headers,
+          })
+        ).status(),
+      ).toBe(204);
+
+    // Followed, not friends: the list and the number in the header agree.
+    await me.page.goto('/u/' + me.username + '/social');
+    const tiles = me.page.locator('.user-tile');
+    await expect(tiles).toHaveCount(2);
+    await expect(me.page.locator('.profile-header, main').first()).toContainText('2 folgt');
+    await me.page.getByRole('link', { name: 'Follower', exact: true }).click();
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles).toContainText('@' + reserved.username);
+    // Others see the same people, but nothing more of the friends-only profile.
+    expect(await names(other, 'following')).toEqual([other.username, reserved.username]);
+    expect(await names(other, 'followers')).toEqual([reserved.username]);
+    expect(
+      (await other.page.request.get('/api/users/' + reserved.username + '/library')).status(),
+    ).toBe(404);
+
+    // A private profile is nowhere, neither listed nor counted.
+    expect((await hide('PRIVATE')).ok()).toBe(true);
+    expect(await names(me, 'following')).toEqual([other.username]);
+    const profile = await me.page.request
+      .get('/api/users/' + me.username)
+      .then((response) => response.json());
+    expect(profile).toMatchObject({ following: 1, followers: 0 });
+  } finally {
+    for (const person of [me, reserved, other]) await person.context.close();
+  }
+});
