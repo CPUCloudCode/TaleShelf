@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ChevronDown, Plus, X } from 'lucide-react';
 import { Button, Select } from '@taleshelf/ui';
-import { api } from '@taleshelf/ui/api';
+import { api, ApiError } from '@taleshelf/ui/api';
 import {
   BASE_LANGUAGE,
   VIEWING_ROUTE_LIMITS as LIMITS,
@@ -16,16 +16,27 @@ import {
   viewingRouteStepInGoal,
   type Locale,
   type MediaCard,
+  type RouteDraft,
+  type RouteDraftDetail,
   type SeasonDetail,
   type ViewingRouteDetail,
   type ViewingRouteMedia,
   type ViewingRouteNotes,
   type ViewingRouteStepInput,
+  type Wording,
 } from '@taleshelf/contracts';
 import { useI18n } from '../../i18n';
 import { useSession } from '../shell/providers';
 import { TitleSearch, useRun } from '../circles/circle-search';
 import { FormBack, FormCancel, useLeaveGuard } from '../shared/forms/form-exit';
+import {
+  DraftHint,
+  DraftNotice,
+  loadDraft,
+  SaveDraftButton,
+  useDraftParam,
+  useDraftSaver,
+} from '../shared/drafts/drafts';
 import { MoveButtons } from '../shared/forms/move-buttons';
 import { PositionInput } from '../shared/forms/position-input';
 import { useConfirm } from '../shared/feedback/confirm';
@@ -100,6 +111,44 @@ const fromRoute = ({ route, wording }: ViewingRouteDetail) =>
         ]
       : [],
   );
+
+/** What the editor starts with. */
+interface Content {
+  wording: Wording;
+  goal: GoalDraft | null;
+  steps: Draft[];
+}
+const contentOf = (detail: ViewingRouteDetail): Content | undefined =>
+  detail.wording
+    ? { wording: detail.wording, goal: goalFrom(detail), steps: fromRoute(detail) }
+    : undefined;
+/** Goal and steps of a saved draft; titles gone from the catalog are left out. */
+function contentOfDraft({ content, media }: RouteDraftDetail): Content {
+  const titles = new Map(media.map((item) => [item.id, goalMedia(item)]));
+  const target = content.goal && titles.get(content.goal.mediaId);
+  return {
+    wording: content,
+    goal: target
+      ? { media: target, season: content.goal!.season, notes: content.goal!.notes }
+      : null,
+    steps: content.steps.flatMap((step) => {
+      const title = titles.get(step.mediaId);
+      return title
+        ? [
+            newDraft({
+              media: title,
+              kind: step.kind,
+              season: 'season' in step ? step.season : 1,
+              episode: 'episode' in step ? step.episode : 1,
+              optional: step.optional,
+              notes: step.notes,
+              open: false,
+            }),
+          ]
+        : [];
+    }),
+  };
+}
 
 /** Seasons in order, specials last. */
 async function seasonsOf(client: QueryClient, id: string) {
@@ -291,15 +340,21 @@ function EditorForm({
   start,
   detail,
   replacesId,
+  draft,
+  notes,
   from,
   to,
   textLanguage,
 }: {
   /** The content to start from. */
-  start?: ViewingRouteDetail;
+  start?: Content;
   /** Set when an own open proposal is edited. */
   detail?: ViewingRouteDetail;
   replacesId: string | null;
+  /** Own draft that is continued. */
+  draft: RouteDraftDetail | null;
+  /** What changed since the draft was saved. */
+  notes: (string | null)[];
   /** List a new route starts with. */
   from: RouteListSource | null;
   /** Goal a new route starts with. */
@@ -313,6 +368,7 @@ function EditorForm({
   const client = useQueryClient();
   const { busy, run } = useRun();
   const confirm = useConfirm();
+  const saver = useDraftSaver(draft);
   const wording = start?.wording;
   const [language, setLanguage] = useState<Locale>(wording?.language ?? locale);
   const [drafts, setDrafts] = useState(() => draftsOf(wording?.texts ?? {}));
@@ -320,9 +376,9 @@ function EditorForm({
     textLanguage ?? (wording && !wording.texts[locale] ? wording.language : locale),
   );
   const [goal, setGoal] = useState<GoalDraft | null>(() =>
-    start ? goalFrom(start) : to && { media: to, season: null, notes: {} },
+    start ? start.goal : to && { media: to, season: null, notes: {} },
   );
-  const [steps, setSteps] = useState<Draft[]>(() => (start ? fromRoute(start) : []));
+  const [steps, setSteps] = useState<Draft[]>(() => start?.steps ?? []);
   const [tried, setTried] = useState(false);
   const latest = useRef({ steps, goal });
   latest.current = { steps, goal };
@@ -330,10 +386,22 @@ function EditorForm({
   const texts = textsOf(drafts);
   const input = { language, texts, goal: goal && goalInput(goal), steps: steps.map(toInput) };
   const languages = { language, tab, translated: Object.keys(texts) as Locale[] };
-  const [initial] = useState(() => JSON.stringify(input));
+  const state = JSON.stringify(input);
+  const [unchanged, setUnchanged] = useState(state);
   const [saved, setSaved] = useState(false);
-  const dirty = !saved && JSON.stringify(input) !== initial;
-  useLeaveGuard(dirty);
+  const dirty = !saved && state !== unchanged;
+  useLeaveGuard(dirty, t('drafts.leave'), t('drafts.leaveAction'));
+  const saveDraft = () =>
+    void run(async () => {
+      const content: RouteDraft = {
+        ...input,
+        kind: 'ROUTE',
+        replacesId: detail ? null : replacesId,
+        proposal: detail ? { id: detail.route.id, revision: detail.revision } : null,
+      };
+      await saver.save(content);
+      setUnchanged(state);
+    }, t('drafts.saved'));
 
   const ids = input.steps.map(viewingRouteStepId);
   const duplicate = (index: number) => ids.indexOf(ids[index]!) !== index;
@@ -358,7 +426,7 @@ function EditorForm({
               : null);
   const changeLanguage = (next: Locale) => {
     // What was typed belongs to the language it was written in, until other versions build on it.
-    if (!start) {
+    if (!detail && !replacesId) {
       setDrafts((current) => moveOriginal(current, language, next));
       setGoal(
         (current) => current && { ...current, notes: moveNote(current.notes, language, next) },
@@ -460,13 +528,17 @@ function EditorForm({
           {
             method: detail ? 'PUT' : 'POST',
             body: JSON.stringify(
-              detail ? { ...input, revision: detail.revision } : { ...input, replacesId },
+              detail
+                ? { ...input, revision: detail.revision, draftId: saver.id }
+                : { ...input, replacesId, draftId: saver.id },
             ),
           },
           session.csrfToken,
         );
         setSaved(true);
-        await client.invalidateQueries({ queryKey: ['viewing-route'] });
+        await Promise.all(
+          ['viewing-route', 'drafts'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+        );
         router.push(routeHref(id));
       },
       detail ? t('routes.updated') : t('routes.submitted'),
@@ -484,6 +556,8 @@ function EditorForm({
             : t('routes.propose')}
       </h1>
       <p className="lead">{t('routes.editorLead')}</p>
+      {!detail && !replacesId && !saver.id && <DraftHint kind="ROUTE" />}
+      <DraftNotice notes={notes} />
       {detail?.decisionReason && (
         <div className="route-state-panel">
           <div>
@@ -624,7 +698,16 @@ function EditorForm({
           </Link>
         </p>
         <div className="button-row end">
-          <FormCancel href={back} dirty={dirty} />
+          <FormCancel
+            href={back}
+            dirty={dirty}
+            message={t('drafts.leave')}
+            action={t('drafts.leaveAction')}
+          />
+          <SaveDraftButton
+            disabled={busy || (!goal && !steps.length && !Object.keys(texts).length)}
+            onClick={saveDraft}
+          />
           <Button type="submit" disabled={busy}>
             {detail ? t('routes.resubmit') : t('routes.submit')}
           </Button>
@@ -652,7 +735,8 @@ const usedSeasons = (steps: Draft[], mediaId: string) =>
 
 /**
  * New proposal, optionally filled from a list (`from`) or for a goal (`to`), a new version of a
- * published route (`replaces`) or an own open proposal (`id`).
+ * published route (`replaces`) or an own open proposal (`id`). An own draft in the address goes on
+ * where it was left.
  */
 export function RouteEditor({
   id,
@@ -667,9 +751,25 @@ export function RouteEditor({
   to?: string | null;
   textLanguage?: Locale | null;
 }) {
-  const { t, locale } = useI18n();
+  const { t, tp, locale } = useI18n();
   const { session, loading } = useSession();
-  const source = id ?? replaces ?? null;
+  const draftId = useDraftParam();
+  const saved = useQuery({
+    queryKey: ['viewing-route-draft', draftId, session.user?.id, locale],
+    enabled: !loading && !!session.user && !!draftId,
+    // Read once: the editor holds what is newer.
+    staleTime: Infinity,
+    gcTime: 0,
+    queryFn: () => loadDraft<RouteDraftDetail>(draftId!, 'ROUTE'),
+  });
+  const draft = saved.data;
+  // While the draft loads, nothing is known about what it changes.
+  const target = draft
+    ? { id: draft.content.proposal?.id, replaces: draft.content.replacesId }
+    : draftId
+      ? {}
+      : { id, replaces };
+  const source = target.id ?? target.replaces ?? null;
   const query = useQuery({
     queryKey: ['viewing-route', 'detail', source, session.user?.id, locale],
     enabled: !loading && !!session.user && !!source,
@@ -678,7 +778,7 @@ export function RouteEditor({
     refetchOnMount: 'always',
     queryFn: () => api<ViewingRouteDetail>('/viewing-routes/' + encodeURIComponent(source!)),
   });
-  const goal = useQuery({ ...titleQuery(to ?? ''), enabled: !!to && !source });
+  const goal = useQuery({ ...titleQuery(to ?? ''), enabled: !!to && !source && !draftId });
   if (!loading && !session.user)
     return (
       <div className="container page narrow">
@@ -686,17 +786,26 @@ export function RouteEditor({
           title={t('routes.propose')}
           text={t('routes.loginText')}
           returnTo={
-            id
-              ? routeHref(id) + '/edit'
-              : from
-                ? routeFromListHref(from)
-                : '/routes/new' + (to ? '?to=' + to : '')
+            draftId
+              ? '/routes/new?draft=' + draftId
+              : id
+                ? routeHref(id) + '/edit'
+                : from
+                  ? routeFromListHref(from)
+                  : '/routes/new' + (to ? '?to=' + to : '')
           }
         />
       </div>
     );
+  if (saved.error)
+    return (
+      <div className="container page narrow">
+        <ErrorState error={saved.error} onRetry={() => void saved.refetch()} />
+      </div>
+    );
   if (
     loading ||
+    (draftId && !draft) ||
     (source && query.isFetching && !query.data) ||
     (source && query.isPending) ||
     goal.isLoading
@@ -706,13 +815,48 @@ export function RouteEditor({
         <div className="skeleton skeleton-block" />
       </div>
     );
-  if (source && query.error)
+  // A draft outlives what it was meant to change.
+  const gone = !!draft && query.error instanceof ApiError && query.error.status === 404;
+  if (source && query.error && !gone)
     return (
       <div className="container page narrow">
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       </div>
     );
-  const detail = query.data;
+  const detail = gone ? undefined : query.data;
+  if (draft) {
+    const open = target.id && detail?.canEdit ? detail : undefined;
+    // A newer version took the place of the route: the draft builds on that one.
+    const base = target.id
+      ? null
+      : detail?.canPropose
+        ? detail.route.id
+        : (detail?.replacedBy?.id ?? null);
+    const { content } = draft;
+    const start = contentOfDraft(draft);
+    const missing =
+      content.steps.length - start.steps.length + Number(!!content.goal && !start.goal);
+    return (
+      <EditorForm
+        key={draft.id}
+        start={start}
+        detail={open}
+        replacesId={base}
+        draft={draft}
+        notes={[
+          source && !open && !base ? t('drafts.orphan') : null,
+          (open && open.revision !== content.proposal?.revision) ||
+          (base && base !== content.replacesId)
+            ? t('drafts.changed')
+            : null,
+          missing ? tp('drafts.missing', missing) : null,
+        ]}
+        from={null}
+        to={null}
+        textLanguage={null}
+      />
+    );
+  }
   if (detail && !(id ? detail.canEdit : detail.canPropose))
     return (
       <div className="container page narrow">
@@ -726,9 +870,11 @@ export function RouteEditor({
     <EditorForm
       // A cached copy may be older than the saved proposal: start over with the fresh one.
       key={id ? detail?.revision : 'new'}
-      start={detail}
+      start={detail && contentOf(detail)}
       detail={id ? detail : undefined}
       replacesId={id ? null : (replaces ?? null)}
+      draft={null}
+      notes={[]}
       from={source ? null : from}
       to={source || !goal.data ? null : goalMedia(goal.data)}
       textLanguage={textLanguage}

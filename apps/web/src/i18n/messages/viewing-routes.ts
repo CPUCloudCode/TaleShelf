@@ -1,6 +1,6 @@
 const de = {
   'routes.all': 'Alle Routen',
-  'routes.mine': 'Meine Vorschläge',
+  'routes.mine': 'Entwürfe & Vorschläge',
   'routes.propose': 'Route vorschlagen',
   'routes.lead':
     'Was solltest du gesehen haben, bevor du diesen Film oder diese Serie startest? Jede Route führt zu einem Ziel und zeigt dir Schritt für Schritt, was davor kommt. Jedes Mitglied kann eigene vorschlagen.',
@@ -189,7 +189,7 @@ type Dictionary = Record<keyof typeof de, string>;
 
 const en: Dictionary = {
   'routes.all': 'All routes',
-  'routes.mine': 'My proposals',
+  'routes.mine': 'Drafts & proposals',
   'routes.propose': 'Propose a route',
   'routes.lead':
     'What should you have seen before you start this film or series? Every route leads to one goal and shows you step by step what comes first. Every member can propose their own.',
@@ -374,7 +374,7 @@ const en: Dictionary = {
 
 const fr: Dictionary = {
   'routes.all': 'Tous les parcours',
-  'routes.mine': 'Mes propositions',
+  'routes.mine': 'Brouillons et propositions',
   'routes.propose': 'Proposer un parcours',
   'routes.lead':
     'Que faut-il avoir vu avant de commencer ce film ou cette série ? Chaque parcours mène à un but et te montre étape par étape ce qui vient avant. Chaque membre peut proposer le sien.',
@@ -559,7 +559,7 @@ const fr: Dictionary = {
 
 const es: Dictionary = {
   'routes.all': 'Todas las rutas',
-  'routes.mine': 'Mis propuestas',
+  'routes.mine': 'Borradores y propuestas',
   'routes.propose': 'Proponer una ruta',
   'routes.lead':
     '¿Qué conviene haber visto antes de empezar esta película o serie? Cada ruta lleva a un destino y te muestra paso a paso qué va antes. Cualquier miembro puede proponer la suya.',
@@ -744,7 +744,7 @@ const es: Dictionary = {
 
 const it: Dictionary = {
   'routes.all': 'Tutti i percorsi',
-  'routes.mine': 'Le mie proposte',
+  'routes.mine': 'Bozze e proposte',
   'routes.propose': 'Proponi un percorso',
   'routes.lead':
     'Cosa conviene aver visto prima di iniziare questo film o questa serie? Ogni percorso porta a una meta e ti mostra passo dopo passo cosa viene prima. Ogni membro può proporre il proprio.',

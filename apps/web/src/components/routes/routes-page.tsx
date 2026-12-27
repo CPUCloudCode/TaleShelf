@@ -14,6 +14,7 @@ import {
 import { useI18n } from '../../i18n';
 import { useSession } from '../shell/providers';
 import { RoutesInfo } from '../planning/viewing-routes';
+import { DraftList, useDrafts } from '../shared/drafts/drafts';
 import {
   EmptyState,
   ErrorState,
@@ -105,6 +106,7 @@ function OwnProposals() {
   const { t } = useI18n();
   const { session, loading } = useSession();
   const query = useProposals('mine', !!session.user);
+  const drafts = useDrafts('ROUTE').data?.items.length;
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   if (!loading && !session.user)
     return (
@@ -117,7 +119,9 @@ function OwnProposals() {
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!query.data) return <div className="skeleton skeleton-block" />;
   if (!items.length)
-    return (
+    return drafts ? (
+      <DraftList kind="ROUTE" />
+    ) : (
       <EmptyState
         icon={Route}
         title={t('routes.mineEmpty')}
@@ -132,6 +136,7 @@ function OwnProposals() {
     );
   return (
     <>
+      <DraftList kind="ROUTE" />
       <ProposalList items={items} />
       <LoadMore
         hasMore={query.hasNextPage}

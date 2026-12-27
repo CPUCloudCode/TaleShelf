@@ -82,7 +82,9 @@ export function useListWrite() {
       session.csrfToken,
     );
     await Promise.all(
-      ['published-list', 'forum'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+      ['published-list', 'forum', 'drafts'].map((key) =>
+        client.invalidateQueries({ queryKey: [key] }),
+      ),
     );
     return result;
   };

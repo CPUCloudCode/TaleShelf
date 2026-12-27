@@ -393,7 +393,7 @@ export class ViewingRoutesService {
   async create(userId: string, input: ViewingRouteCreateInput) {
     await assertCanPublish(this.db, userId);
     await this.check(input);
-    const { replacesId, ...content } = input;
+    const { replacesId, draftId, ...content } = input;
     return this.db.$transaction(async (tx) => {
       // Serializes the submissions of one member, so the limits hold.
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
@@ -425,14 +425,19 @@ export class ViewingRoutesService {
         },
         select: { id: true },
       });
+      await this.dropDraft(tx, userId, draftId);
       return { id };
     });
+  }
+  /** The draft something was submitted from has done its job. */
+  private async dropDraft(tx: Tx, userId: string, id: string | null) {
+    if (id) await tx.editorDraft.deleteMany({ where: { id, userId, kind: 'ROUTE' } });
   }
   /** Saving is a new revision: earlier approvals no longer count. */
   async update(userId: string, id: string, input: ViewingRouteUpdateInput) {
     await assertCanPublish(this.db, userId);
     await this.check(input);
-    const { revision, ...content } = input;
+    const { revision, draftId, ...content } = input;
     await this.db.$transaction(async (tx) => {
       const row = await this.lock(tx, id);
       if (!row || row.authorId !== userId) throw new NotFoundException(NOT_FOUND);
@@ -460,6 +465,7 @@ export class ViewingRoutesService {
           ...(row.status === 'CHANGES_REQUESTED' ? { submittedAt: new Date() } : {}),
         },
       });
+      await this.dropDraft(tx, userId, draftId);
     });
     return { id };
   }

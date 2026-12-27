@@ -32,7 +32,7 @@
 }
 .person-tabs {
   margin-top: 22px;
-  margin-bottom: 6px;
+  margin-bottom: 20px;
 }
 
 /* Taleshelf numbers at the top of the facts box (titles and people). */
@@ -309,6 +309,9 @@
 }
 .pi-filters .segmented {
   width: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .pi-filters .segmented button {
   flex: none;

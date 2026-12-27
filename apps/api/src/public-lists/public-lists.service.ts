@@ -716,6 +716,10 @@ export class PublicListsService {
       })),
     });
   }
+  /** The draft something was submitted from has done its job. */
+  private async dropDraft(tx: Tx, userId: string, id: string | null) {
+    if (id) await tx.editorDraft.deleteMany({ where: { id, userId, kind: 'LIST' } });
+  }
   /**
    * Submits a new list or a new version. The author of a published list changes titles, order
    * and tags directly; everything with new texts or translations, and everything about official lists, is reviewed.
@@ -727,7 +731,7 @@ export class PublicListsService {
   ): Promise<PublishedListSubmitResult> {
     await this.assertAllowed(userId);
     await this.assertKnown(input.items);
-    const { base, source, kind, items, reason, ...content } = input;
+    const { base, source, kind, items, reason, draftId, ...content } = input;
     let promotion = false;
     if (base) {
       const list = await this.db.publicList.findFirst({ where: { id: base.listId, ...live } });
@@ -737,7 +741,8 @@ export class PublicListsService {
       promotion = list.kind === 'COMMUNITY' && kind === 'OFFICIAL';
       if (kind === 'COMMUNITY' && sameWording(wordingOf(list), content)) {
         await this.forum.limit(userId, 'list', PUBLISHED_LIST_LIMITS.updatesPerDay, 86_400);
-        await this.updateOwn(userId, base, items, { ranked: content.ranked, tags: content.tags });
+        const more = { ranked: content.ranked, tags: content.tags };
+        await this.updateOwn(userId, base, items, more, draftId);
         return { proposalId: null, listId: base.listId };
       }
     }
@@ -789,6 +794,7 @@ export class PublicListsService {
         select: { id: true },
       });
       await syncListTicket(tx, proposal.id, { actorId: userId, action: 'Vorschlag eingereicht' });
+      await this.dropDraft(tx, userId, draftId);
       return proposal.id;
     });
     return { proposalId: id, listId: null };
@@ -798,6 +804,7 @@ export class PublicListsService {
     base: { listId: string; version: number },
     items: PublishedListEntryInput[],
     more: { ranked: boolean; tags: PublishedListTag[] },
+    draftId: string | null,
   ) {
     await this.write(async (tx) => {
       const list = await this.lockList(tx, base.listId);
@@ -816,13 +823,14 @@ export class PublicListsService {
         where: { id: list.id },
         data: { ...more, version: { increment: 1 }, changedAt: new Date() },
       });
+      await this.dropDraft(tx, userId, draftId);
     });
   }
   /** Saving is a new revision: earlier approvals no longer count. */
   async update(userId: string, id: string, input: PublishedListUpdateInput) {
     await this.assertAllowed(userId);
     await this.assertKnown(input.items);
-    const { revision, items, ...content } = input;
+    const { revision, items, draftId, ...content } = input;
     await this.write(async (tx) => {
       const row = await this.lockProposal(tx, id);
       if (!row || row.authorId !== userId) throw new NotFoundException(PROPOSAL_NOT_FOUND);
@@ -847,6 +855,7 @@ export class PublicListsService {
         },
       });
       await syncListTicket(tx, id, { actorId: userId, action: 'Vorschlag überarbeitet' });
+      await this.dropDraft(tx, userId, draftId);
     });
     return { id };
   }

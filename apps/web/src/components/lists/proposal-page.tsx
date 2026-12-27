@@ -16,6 +16,7 @@ import { useRun } from '../circles/circle-search';
 import { UserLink } from '../community/forum-shared';
 import { ReviewForm, ReviewHistory } from '../routes/route-page';
 import { RouteStatus } from '../routes/route-view';
+import { DraftList, useDrafts } from '../shared/drafts/drafts';
 import { useConfirm } from '../shared/feedback/confirm';
 import { EmptyState, ErrorState, LoadMore, LoginPrompt } from '../shared/feedback/states';
 import { languageOrder } from '../shared/wording/wording-fields';
@@ -333,6 +334,7 @@ export function OwnListProposals() {
   const { t } = useI18n();
   const { session, loading } = useSession();
   const query = useProposals('mine', !!session.user);
+  const drafts = useDrafts('LIST').data?.items.length;
   return (
     <div className="container page narrow">
       <Link href={LISTS} className="thread-back">
@@ -343,20 +345,23 @@ export function OwnListProposals() {
       ) : (
         <>
           <h1 className="plist-mine-title">{t('plist.mine')}</h1>
+          <DraftList kind="LIST" />
           <Proposals
             query={query}
             empty={
-              <EmptyState
-                icon={ListChecks}
-                title={t('routes.mineEmpty')}
-                action={
-                  <Button asChild>
-                    <Link href="/lists/new">{t('plist.new')}</Link>
-                  </Button>
-                }
-              >
-                <p>{t('plist.mineEmpty')}</p>
-              </EmptyState>
+              drafts ? null : (
+                <EmptyState
+                  icon={ListChecks}
+                  title={t('routes.mineEmpty')}
+                  action={
+                    <Button asChild>
+                      <Link href="/lists/new">{t('plist.new')}</Link>
+                    </Button>
+                  }
+                >
+                  <p>{t('plist.mineEmpty')}</p>
+                </EmptyState>
+              )
             }
           />
         </>
