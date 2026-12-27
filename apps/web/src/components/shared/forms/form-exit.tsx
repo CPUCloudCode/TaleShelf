@@ -7,14 +7,17 @@ import { Button } from '@taleshelf/ui';
 import { useI18n } from '../../../i18n';
 import { useConfirm } from '../feedback/confirm';
 
-/** Whether to give up what was entered; `message` replaces the wording for forms. */
-export function useDiscard(message?: string) {
+/**
+ * Whether to give up what was entered; `message` replaces the wording for forms and `action` its
+ * button.
+ */
+export function useDiscard(message?: string, action?: string) {
   const { t } = useI18n();
   const confirm = useConfirm();
   return () =>
     confirm({
       message: message ?? t('form.discardTitle') + ' ' + t('form.discardText'),
-      action: t('form.discard'),
+      action: action ?? t('form.discard'),
       cancel: t('form.keepEditing'),
     });
 }
@@ -34,8 +37,8 @@ function leavingLink(event: MouseEvent) {
  * forward (button or gesture, where the browser knows the Navigation API) and on reloading with
  * the keyboard. Browsers allow only their own question for closing the tab and their reload button.
  */
-export function useLeaveGuard(dirty: boolean, message?: string) {
-  const latest = useDiscard(message);
+export function useLeaveGuard(dirty: boolean, message?: string, action?: string) {
+  const latest = useDiscard(message, action);
   const discard = useRef(latest);
   useEffect(() => {
     discard.current = latest;
@@ -99,10 +102,20 @@ export function FormBack({ href, label }: { href: string; label: string }) {
 }
 
 /** "Cancel" next to the submit button. */
-export function FormCancel({ href, dirty }: { href: string; dirty: boolean }) {
+export function FormCancel({
+  href,
+  dirty,
+  message,
+  action,
+}: {
+  href: string;
+  dirty: boolean;
+  message?: string;
+  action?: string;
+}) {
   const { t } = useI18n();
   const router = useRouter();
-  const discard = useDiscard();
+  const discard = useDiscard(message, action);
   return (
     <Button
       type="button"

@@ -231,12 +231,19 @@ export const viewingRouteCreateInput = z
     ...content,
     /** Published member route this proposal is a new version of. */
     replacesId: z.uuid().nullable().default(null),
+    /** Own draft this was made from; it is deleted along with submitting. */
+    draftId: z.uuid().nullable().default(null),
   })
   .strict()
   .superRefine(routeRule);
 export type ViewingRouteCreateInput = z.infer<typeof viewingRouteCreateInput>;
 export const viewingRouteUpdateInput = z
-  .object({ ...content, revision: z.number().int().positive() })
+  .object({
+    ...content,
+    revision: z.number().int().positive(),
+    /** Own draft this was made from; it is deleted along with submitting. */
+    draftId: z.uuid().nullable().default(null),
+  })
   .strict()
   .superRefine(routeRule);
 export type ViewingRouteUpdateInput = z.infer<typeof viewingRouteUpdateInput>;

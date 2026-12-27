@@ -45,6 +45,7 @@ describe('published lists', () => {
       publishedListCreateInput.parse({ ...base, ...english({ title: '  Best of 2026 ' }) }),
     ).toEqual({
       ...base,
+      draftId: null,
       ranked: false,
       tags: [],
       reason: '',

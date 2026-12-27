@@ -724,3 +724,23 @@
 .plist-covers .book-cover-fallback span {
   display: none;
 }
+
+/* Own drafts of lists and routes, above the proposals */
+.draft-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.draft-list h2,
+.draft-list > p {
+  margin: 0;
+}
+.draft-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.draft-row .route-proposal {
+  flex: 1;
+  min-width: 0;
+}

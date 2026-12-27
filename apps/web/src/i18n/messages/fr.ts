@@ -74,6 +74,7 @@ import { milestoneMessages } from './milestones';
 import { auraMessages } from './aura';
 import { viewingRouteMessages } from './viewing-routes';
 import { shelfMessages } from './shelf';
+import { draftMessages } from './drafts';
 import { publishedListMessages } from './published-lists';
 import { onboardingMessages } from './onboarding';
 import { notificationMessages } from './notifications';
@@ -199,6 +200,7 @@ export const fr: Messages = {
   ...auraMessages.fr,
   ...viewingRouteMessages.fr,
   ...shelfMessages.fr,
+  ...draftMessages.fr,
   ...publishedListMessages.fr,
   ...onboardingMessages.fr,
   ...notificationMessages.fr,

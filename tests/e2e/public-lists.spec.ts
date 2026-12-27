@@ -96,7 +96,7 @@ test(
       });
       await other.goto('/lists/new');
       const draft = other.getByLabel('Name der Liste');
-      const discard = other.getByRole('dialog').getByRole('button', { name: 'Verwerfen' });
+      const discard = other.getByRole('dialog').getByRole('button', { name: 'Verlassen' });
       await draft.fill('Entwurf');
       await other.keyboard.press('Control+r');
       await Promise.all([other.waitForEvent('load'), discard.click()]);
@@ -175,7 +175,7 @@ test(
         native.push(dialog.type());
         void dialog.accept();
       });
-      const question = page.getByRole('dialog', { name: 'Entwurf verwerfen?' });
+      const question = page.getByRole('dialog', { name: 'Ohne Speichern verlassen?' });
       const stay = question.getByRole('button', { name: 'Weiter bearbeiten' });
       await page.keyboard.press('F5');
       await page.screenshot({ path: 'test-results/list-leave.png' });

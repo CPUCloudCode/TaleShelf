@@ -233,6 +233,7 @@ model User {
   publicListProposals PublicListProposal[] @relation("publicListProposer")
   publicListReviews PublicListReview[] @relation("publicListReviewer")
   publicListSaves PublicListSave[]
+  editorDrafts EditorDraft[]
 }
 
 /// Viewing route proposed by a member. Moderation approves it like a book proposal; a new version
@@ -291,6 +292,23 @@ model ViewingRouteReview {
   reviewer User @relation("viewingRouteReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
   @@id([routeId, reviewerId, revision])
   @@index([reviewerId])
+}
+
+/// A list or viewing route somebody has not submitted yet. Private to its author; submitting
+/// deletes it.
+model EditorDraft {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  /// LIST | ROUTE
+  kind String @db.VarChar(8)
+  /// `EditorDraft` from the contracts, as unfinished as it was left.
+  content Json
+  /// Counts saved states, so that a second tab does not overwrite newer work.
+  revision Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, kind, updatedAt(sort: Desc)])
 }
 
 /// A list everyone can find: a member's own published list (COMMUNITY) or one maintained together

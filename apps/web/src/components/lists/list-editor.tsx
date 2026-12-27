@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { Button, Select } from '@taleshelf/ui';
-import { api } from '@taleshelf/ui/api';
+import { api, ApiError } from '@taleshelf/ui/api';
 import {
   isLocale,
   PUBLISHED_LIST_LIMITS as LIMITS,
@@ -16,6 +16,8 @@ import {
   type CustomListDetail,
   type CustomListPage,
   type ForumReference,
+  type ListDraft,
+  type ListDraftDetail,
   type Locale,
   type PublishedListDetail,
   type PublishedListKind,
@@ -30,6 +32,14 @@ import { useDebounced } from '../catalog/search/search-palette';
 import { useRun } from '../circles/circle-search';
 import { EntitySearch } from '../community/forum-shared';
 import { FormBack, FormCancel, useLeaveGuard } from '../shared/forms/form-exit';
+import {
+  DraftHint,
+  DraftNotice,
+  loadDraft,
+  SaveDraftButton,
+  useDraftParam,
+  useDraftSaver,
+} from '../shared/drafts/drafts';
 import { MoveButtons } from '../shared/forms/move-buttons';
 import { PositionInput } from '../shared/forms/position-input';
 import { ErrorState, LoginPrompt } from '../shared/feedback/states';
@@ -242,6 +252,8 @@ function EditorForm({
   source,
   list,
   proposal,
+  draft,
+  notes,
   textLanguage,
 }: {
   start: PublishedListVersion | null;
@@ -254,11 +266,16 @@ function EditorForm({
   list: PublishedListDetail | null;
   /** Own open proposal that is edited. */
   proposal: PublishedListProposalDetail | null;
+  /** Own draft that is continued. */
+  draft: ListDraftDetail | null;
+  /** What changed since the draft was saved. */
+  notes: (string | null)[];
   /** Language whose texts are open at first, for adding a translation. */
   textLanguage: Locale | null;
 }) {
   const { t, tp, locale } = useI18n();
   const router = useRouter();
+  const saver = useDraftSaver(draft);
   const write = useListWrite();
   const { busy, run } = useRun();
   const [kind, setKind] = useState(initialKind);
@@ -270,7 +287,7 @@ function EditorForm({
   const [ranked, setRanked] = useState(start?.ranked ?? false);
   const [tags, setTags] = useState(start?.tags ?? []);
   const [items, setItems] = useState(() => (start?.items ?? []).slice(0, LIMITS.maxItems));
-  const [reason, setReason] = useState(proposal?.reason ?? '');
+  const [reason, setReason] = useState(draft?.content.reason ?? proposal?.reason ?? '');
   const [tried, setTried] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -291,9 +308,24 @@ function EditorForm({
     items: items.map(entryOf),
     reason: reason.trim(),
   };
-  const [initial] = useState(() => JSON.stringify(input));
-  const dirty = !saved && JSON.stringify(input) !== initial;
-  useLeaveGuard(dirty);
+  const state = JSON.stringify(saver.id ? { ...input, kind } : input);
+  const [unchanged, setUnchanged] = useState(state);
+  const dirty = !saved && state !== unchanged;
+  useLeaveGuard(dirty, t('drafts.leave'), t('drafts.leaveAction'));
+  const saveDraft = () =>
+    void run(async () => {
+      const content: ListDraft = {
+        ...input,
+        kind: 'LIST',
+        listKind: kind,
+        texts: textsOf(drafts),
+        base: list && { listId: list.id, version: list.version },
+        source,
+        proposal: proposal && { id: proposal.id, revision: proposal.revision },
+      };
+      await saver.save(content);
+      setUnchanged(JSON.stringify({ ...input, kind }));
+    }, t('drafts.saved'));
 
   // New titles, a new order and tags on an own list are live at once; only its texts are reviewed.
   const direct = !!list && !official && sameWording(list, input);
@@ -331,6 +363,7 @@ function EditorForm({
           await write('/proposals/' + proposal.id, 'PUT', {
             ...input,
             revision: proposal.revision,
+            draftId: saver.id,
           });
           setSaved(true);
           router.push(proposalHref(proposal.id));
@@ -341,6 +374,7 @@ function EditorForm({
           kind,
           base: list && { listId: list.id, version: list.version },
           source: official || list ? null : source,
+          draftId: saver.id,
         });
         setSaved(true);
         router.push(result.listId ? listHref(result.listId) : proposalHref(result.proposalId!));
@@ -367,6 +401,8 @@ function EditorForm({
                 : 'plist.new',
         )}
       </h1>
+      {fresh && !source && !saver.id && <DraftHint kind="LIST" />}
+      <DraftNotice notes={notes} />
       {fresh && !source && (
         <fieldset className="plist-kinds">
           <legend className="sr-only">{t('plist.kindLabel')}</legend>
@@ -513,7 +549,16 @@ function EditorForm({
           </Link>
         </p>
         <div className="button-row end">
-          <FormCancel href={back} dirty={dirty} />
+          <FormCancel
+            href={back}
+            dirty={dirty}
+            message={t('drafts.leave')}
+            action={t('drafts.leaveAction')}
+          />
+          <SaveDraftButton
+            disabled={busy || (!items.length && !Object.keys(textsOf(drafts)).length)}
+            onClick={saveDraft}
+          />
           <Button type="submit" disabled={busy}>
             {t(proposal ? 'routes.resubmit' : direct ? 'common.save' : 'routes.submit')}
           </Button>
@@ -531,7 +576,8 @@ export function parseSource(value: string | null | undefined): OwnList | null {
 
 /**
  * A new list, a change to a published one (`listId`) or an own open proposal (`proposalId`). With
- * the kind OFFICIAL, an own published list is submitted to become an official one.
+ * the kind OFFICIAL, an own published list is submitted to become an official one. An own draft in
+ * the address goes on where it was left.
  */
 export function PublishedListEditor({
   kind = 'COMMUNITY',
@@ -546,14 +592,16 @@ export function PublishedListEditor({
   proposalId?: string | null;
   textLanguage?: string | null;
 }) {
-  const { t, locale } = useI18n();
+  const { t, tp, locale } = useI18n();
   const { session, loading } = useSession();
-  const source = parseSource(rawSource);
-  const needed = !!(source || listId || proposalId);
+  const draftId = useDraftParam();
+  const ownSource = parseSource(rawSource);
+  const needed = !!(draftId || ownSource || listId || proposalId);
   const query = useQuery({
+    // Apart from the lists: submitting refreshes those, and by then the draft is gone.
     queryKey: [
-      'published-list',
-      'editor',
+      'published-list-editor',
+      draftId,
       proposalId ?? listId,
       rawSource,
       session.user?.id,
@@ -564,16 +612,27 @@ export function PublishedListEditor({
     staleTime: Infinity,
     gcTime: 0,
     queryFn: async () => {
+      const draft = draftId ? await loadDraft<ListDraftDetail>(draftId, 'LIST') : null;
+      const target = draft
+        ? { proposal: draft.content.proposal?.id, list: draft.content.base?.listId }
+        : { proposal: proposalId, list: listId };
+      // A draft outlives what it was meant to change.
+      const gone = (error: unknown) => {
+        if (draft && error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      };
       const [proposal, list, own] = await Promise.all([
-        proposalId
+        target.proposal
           ? api<PublishedListProposalDetail>(
-              '/public-lists/proposals/' + encodeURIComponent(proposalId),
-            )
+              '/public-lists/proposals/' + encodeURIComponent(target.proposal),
+            ).catch(gone)
           : null,
-        listId ? api<PublishedListDetail>('/public-lists/' + encodeURIComponent(listId)) : null,
-        source && !proposalId ? loadOwn(source, locale) : null,
+        target.list
+          ? api<PublishedListDetail>('/public-lists/' + encodeURIComponent(target.list)).catch(gone)
+          : null,
+        ownSource && !proposalId && !draft ? loadOwn(ownSource, locale) : null,
       ]);
-      return { proposal, list, own };
+      return { draft, proposal, list, own };
     },
   });
   if (!loading && !session.user)
@@ -582,7 +641,10 @@ export function PublishedListEditor({
         <LoginPrompt
           title={t('plist.new')}
           text={t('plist.loginText')}
-          returnTo={proposalId ? proposalHref(proposalId) + '/edit' : '/lists/new'}
+          returnTo={
+            (proposalId ? proposalHref(proposalId) + '/edit' : '/lists/new') +
+            (draftId ? '?draft=' + draftId : '')
+          }
         />
       </div>
     );
@@ -598,7 +660,17 @@ export function PublishedListEditor({
         <div className="skeleton skeleton-block" />
       </div>
     );
-  const { proposal = null, list = null, own = null } = query.data ?? {};
+  const { draft = null, own = null } = query.data ?? {};
+  let { proposal = null, list = null } = query.data ?? {};
+  let orphan = false;
+  if (draft) {
+    // What the draft was meant to change is decided or taken down: go on with a new list.
+    if (!proposal?.canEdit) proposal = null;
+    if (!list?.canPropose) list = null;
+    orphan = !!(draft.content.proposal ? !proposal : draft.content.base && !list);
+  }
+  const source = draft ? draft.content.source : ownSource;
+  const wanted = draft?.content.listKind ?? kind;
   const closed = proposal
     ? !proposal.canEdit
     : list
@@ -624,30 +696,45 @@ export function PublishedListEditor({
     );
   const promotion = proposal
     ? proposal.promotion
-    : kind === 'OFFICIAL' && list?.kind === 'COMMUNITY';
-  const start = proposal
-    ? {
-        ...proposal.content,
-        // Languages others added in the meantime are kept instead of dropped by saving again.
-        texts:
-          proposal.outdated && proposal.current
-            ? { ...proposal.current.texts, ...proposal.content.texts }
-            : proposal.content.texts,
-      }
-    : list
-      ? { ...list, items: own && list.mine ? own.items : list.items }
-      : own;
+    : wanted === 'OFFICIAL' && list?.kind === 'COMMUNITY';
+  const saved = draft && { ...draft.content, items: draft.titles };
+  const start = saved
+    ? saved
+    : proposal
+      ? {
+          ...proposal.content,
+          // Languages others added in the meantime are kept instead of dropped by saving again.
+          texts:
+            proposal.outdated && proposal.current
+              ? { ...proposal.current.texts, ...proposal.content.texts }
+              : proposal.content.texts,
+        }
+      : list
+        ? { ...list, items: own && list.mine ? own.items : list.items }
+        : own;
   return (
     <EditorForm
-      key={proposal ? proposal.revision : 'new'}
+      key={draft?.id ?? proposal?.revision ?? 'new'}
       start={start}
       initialKind={
-        proposal?.kind ?? (promotion ? 'OFFICIAL' : (list?.kind ?? (source ? 'COMMUNITY' : kind)))
+        proposal?.kind ?? (promotion ? 'OFFICIAL' : (list?.kind ?? (source ? 'COMMUNITY' : wanted)))
       }
       promotion={promotion}
       source={source}
       list={list}
       proposal={proposal}
+      draft={draft}
+      notes={[
+        orphan ? t('drafts.orphan') : null,
+        draft &&
+        ((proposal && proposal.revision !== draft.content.proposal?.revision) ||
+          (list && list.version !== draft.content.base?.version))
+          ? t('drafts.changed')
+          : null,
+        draft && draft.titles.length < draft.content.items.length
+          ? tp('drafts.missing', draft.content.items.length - draft.titles.length)
+          : null,
+      ]}
       textLanguage={isLocale(rawLanguage) ? rawLanguage : null}
     />
   );

@@ -147,6 +147,8 @@ export const publishedListCreateInput = z
       .strict()
       .nullable()
       .default(null),
+    /** Own draft this was made from; it is deleted along with submitting. */
+    draftId: z.uuid().nullable().default(null),
   })
   .strict()
   .refine((value) => value.kind === 'COMMUNITY' || !value.source, {
@@ -156,7 +158,12 @@ export const publishedListCreateInput = z
   .superRefine(wordingRule);
 export type PublishedListCreateInput = z.infer<typeof publishedListCreateInput>;
 export const publishedListUpdateInput = z
-  .object({ ...content, revision: z.number().int().positive() })
+  .object({
+    ...content,
+    revision: z.number().int().positive(),
+    /** Own draft this was made from; it is deleted along with submitting. */
+    draftId: z.uuid().nullable().default(null),
+  })
   .strict()
   .superRefine(wordingRule);
 export type PublishedListUpdateInput = z.infer<typeof publishedListUpdateInput>;

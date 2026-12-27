@@ -24,6 +24,7 @@ import { TraktModule } from './trakt/trakt.module.js';
 import { WatchToolsModule } from './watch-tools/watch-tools.module.js';
 import { ViewingRoutesModule } from './viewing-routes/viewing-routes.module.js';
 import { PublicListsModule } from './public-lists/public-lists.module.js';
+import { DraftsModule } from './drafts/drafts.module.js';
 import { StreamingModule } from './streaming/streaming.module.js';
 import { AccountModule } from './account/account.module.js';
 import { CalendarModule } from './calendar/calendar.module.js';
@@ -81,6 +82,7 @@ class HealthController {
     WatchToolsModule,
     ViewingRoutesModule,
     PublicListsModule,
+    DraftsModule,
     StreamingModule,
     AccountModule,
     CalendarModule,

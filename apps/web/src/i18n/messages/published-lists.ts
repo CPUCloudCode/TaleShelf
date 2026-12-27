@@ -2,7 +2,7 @@ const de = {
   'plist.title': 'Liste',
   'plist.all': 'Alle Listen',
   'plist.new': 'Liste veröffentlichen',
-  'plist.mine': 'Meine Listenvorschläge',
+  'plist.mine': 'Entwürfe & Vorschläge für Listen',
   'plist.proposal': 'Listenvorschlag',
   'plist.lead':
     'Filmuniversen, Bestenlisten und Lieblingsstücke. Mit deinem Fortschritt und Platz für deine Meinung.',
@@ -204,7 +204,7 @@ const en: Dictionary = {
   'plist.title': 'List',
   'plist.all': 'All lists',
   'plist.new': 'Publish a list',
-  'plist.mine': 'My list proposals',
+  'plist.mine': 'List drafts & proposals',
   'plist.proposal': 'List proposal',
   'plist.lead':
     'Film universes, best-of lists and personal favourites. With your progress and room for your opinion.',
@@ -403,7 +403,7 @@ const fr: Dictionary = {
   'plist.title': 'Liste',
   'plist.all': 'Toutes les listes',
   'plist.new': 'Publier une liste',
-  'plist.mine': 'Mes propositions de listes',
+  'plist.mine': 'Brouillons et propositions de listes',
   'plist.proposal': 'Proposition de liste',
   'plist.lead':
     'Univers de films, classements et coups de cœur. Avec ta progression et de la place pour ton avis.',
@@ -604,7 +604,7 @@ const es: Dictionary = {
   'plist.title': 'Lista',
   'plist.all': 'Todas las listas',
   'plist.new': 'Publicar una lista',
-  'plist.mine': 'Mis propuestas de listas',
+  'plist.mine': 'Borradores y propuestas de listas',
   'plist.proposal': 'Propuesta de lista',
   'plist.lead':
     'Universos de películas, listas de lo mejor y favoritos personales. Con tu progreso y espacio para tu opinión.',
@@ -805,7 +805,7 @@ const it: Dictionary = {
   'plist.title': 'Lista',
   'plist.all': 'Tutte le liste',
   'plist.new': 'Pubblica una lista',
-  'plist.mine': 'Le mie proposte di liste',
+  'plist.mine': 'Bozze e proposte di liste',
   'plist.proposal': 'Proposta di lista',
   'plist.lead':
     'Universi cinematografici, classifiche e preferiti personali. Con i tuoi progressi e spazio per la tua opinione.',
