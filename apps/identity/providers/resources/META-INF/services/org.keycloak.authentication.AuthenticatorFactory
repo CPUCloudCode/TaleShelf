@@ -1,1 +1,2 @@
 app.taleshelf.identity.RememberLoginFactory
+app.taleshelf.identity.RememberPasskeyFactory

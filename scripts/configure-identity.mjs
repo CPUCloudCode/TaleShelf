@@ -363,7 +363,14 @@ for (const alias of selfServiceActions) {
 }
 // Second factor at sign-in: authenticator app, security key/passkey or a recovery code. The
 // conditional 2FA step only asks people who configured one of them.
-const browserFlow = currentRealm.browserFlow || 'browser';
+// Keycloak's own flow takes no further steps, so Taleshelf uses a copy of the flow in use.
+const browserFlow = 'Taleshelf browser';
+if (!(await request('/authentication/flows')).some((flow) => flow.alias === browserFlow))
+  await request(
+    '/authentication/flows/' + encodeURIComponent(currentRealm.browserFlow || 'browser') + '/copy',
+    'POST',
+    { newName: browserFlow },
+  );
 const executions = await request(
   '/authentication/flows/' + encodeURIComponent(browserFlow) + '/executions',
 );
@@ -378,6 +385,36 @@ for (const providerId of ['webauthn-authenticator', 'auth-recovery-authn-code-fo
       { ...execution, requirement: 'ALTERNATIVE' },
     );
 }
+// "Stay signed in?" after a passkey, which does not send the form's checkbox. Own step from
+// apps/identity/providers, last in the subflow with the sign-in form.
+const rememberPasskey = 'taleshelf-remember-passkey';
+const browserExecutions = () =>
+  request('/authentication/flows/' + encodeURIComponent(browserFlow) + '/executions');
+const formAt = executions.findIndex((item) => item.providerId === 'auth-username-password-form');
+const forms = executions
+  .slice(0, Math.max(0, formAt))
+  .findLast((item) => item.authenticationFlow && item.level === executions[formAt].level - 1);
+if (!forms) throw new Error('Subflow with the sign-in form not found.');
+if (!executions.some((item) => item.providerId === rememberPasskey))
+  await request(
+    '/authentication/flows/' + encodeURIComponent(forms.displayName) + '/executions/execution',
+    'POST',
+    { provider: rememberPasskey },
+  ).catch(() => {
+    throw new Error(
+      'Start the identity image of this version first (missing ' + rememberPasskey + ').',
+    );
+  });
+const rememberStep = (await browserExecutions()).find(
+  (item) => item.providerId === rememberPasskey,
+);
+if (rememberStep.requirement !== 'REQUIRED')
+  await request('/authentication/flows/' + encodeURIComponent(browserFlow) + '/executions', 'PUT', {
+    ...rememberStep,
+    requirement: 'REQUIRED',
+  });
+// Only now, with every step in place, do sign-ins use the flow.
+if (currentRealm.browserFlow !== browserFlow) await request('', 'PUT', { browserFlow });
 // Passkeys: the sign-in form offers saved passkeys (conditional UI) next to username/password.
 const webAuthnSettings = {
   webAuthnPolicyRpEntityName: realm.webAuthnPolicyRpEntityName,
@@ -417,6 +454,7 @@ const firstName = savedProfile.attributes.find((attribute) => attribute.name ===
 const lastName = savedProfile.attributes.find((attribute) => attribute.name === 'lastName');
 if (
   savedRealm.emailTheme !== realm.emailTheme ||
+  savedRealm.browserFlow !== browserFlow ||
   savedRealm.registrationEmailAsUsername !== false ||
   savedRealm.loginWithEmailAllowed !== true ||
   savedRealm.verifyEmail !== true ||

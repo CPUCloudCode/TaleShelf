@@ -1,6 +1,7 @@
 package app.taleshelf.identity;
 
 import java.util.List;
+import java.util.function.Predicate;
 import org.keycloak.Config;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.Authenticator;
@@ -18,17 +19,19 @@ import org.keycloak.provider.ProviderConfigProperty;
  * Google, Hardcover or Trakt would always end after eight hours. Cookies that outlive the browser
  * need the person's own choice, so nothing is assumed here. Used as the last step of the post-broker
  * flow; it decides nothing about who may sign in. The lifetimes stay the realm's, and a realm without
- * "Remember me" is not asked.
+ * "Remember me" is not asked. {@link RememberPasskeyFactory} is the same step for passkeys.
  */
 public class RememberLoginFactory implements AuthenticatorFactory {
   public static final String ID = "taleshelf-remember-login";
   private static final String PAGE = "taleshelf-remember.ftl";
-  private static final Authenticator STEP = new Step();
+  private static final Authenticator STEP = new Step(context -> true);
 
-  private static final class Step implements Authenticator {
+  /** @param asks whether this sign-in still lacks the choice; otherwise the step is skipped */
+  record Step(Predicate<AuthenticationFlowContext> asks) implements Authenticator {
     @Override
     public void authenticate(AuthenticationFlowContext context) {
-      if (context.getRealm().isRememberMe()) context.challenge(context.form().createForm(PAGE));
+      if (context.getRealm().isRememberMe() && asks.test(context))
+        context.challenge(context.form().createForm(PAGE));
       else context.success();
     }
 
