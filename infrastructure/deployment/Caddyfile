@@ -7,7 +7,8 @@
 # (apps/api/src/alpha/gate.ts). Pages are redirected to /alpha, other requests get a 401.
 # Keycloak's account API and Taleshelf's dedicated OAuth machine endpoints authenticate
 # their own requests. Browser login, client registration and consent stay behind the gate.
-# Guest invitations and calendar subscriptions carry their own 43-character capability token.
+# Guest invitations and calendar subscriptions carry their own 43-character capability token. The
+# links in mails to guests (/invite/mail) carry a signed token that the API checks.
 # On the app host they, the password page itself, the anonymous session probe, avatars (the API
 # applies profile visibility), fonts, build assets and the static app-install files (manifest,
 # service worker, offline page, icons) stay reachable; nothing else opens. Matchers see the
@@ -22,7 +23,7 @@
     }
     not {
       host {$APP_HOST}
-      path_regexp beta_capability ^/(?:invite/[A-Za-z0-9_-]{43}|api/invites/[A-Za-z0-9_-]{43}(?:/response|/ics)?|api/calendar/ical/[A-Za-z0-9_-]{43}\.ics|api/auth/session|api/users/[0-9a-f-]{36}/images/avatar|alpha|alpha/enter|icon\.svg|manifest\.webmanifest|sw\.js|offline\.html|icons/[a-z0-9-]+\.png|fonts/[a-z0-9-]+\.woff2|_next/static/(?:[A-Za-z0-9_~\[\]-][A-Za-z0-9_.~\[\]-]*/)*[A-Za-z0-9_~\[\]-][A-Za-z0-9_.~\[\]-]*)$
+      path_regexp beta_capability ^/(?:invite/(?:[A-Za-z0-9_-]{43}|mail)|api/invites/(?:[A-Za-z0-9_-]{43}(?:/response|/costs|/ics)?|mail)|api/calendar/ical/[A-Za-z0-9_-]{43}\.ics|api/auth/session|api/users/[0-9a-f-]{36}/images/avatar|alpha|alpha/enter|icon\.svg|manifest\.webmanifest|sw\.js|offline\.html|icons/[a-z0-9-]+\.png|fonts/[a-z0-9-]+\.woff2|_next/static/(?:[A-Za-z0-9_~\[\]-][A-Za-z0-9_.~\[\]-]*/)*[A-Za-z0-9_~\[\]-][A-Za-z0-9_.~\[\]-]*)$
     }
     not {
       host {$APP_HOST}
