@@ -21,9 +21,16 @@ import {
   canonicalIsbn,
   exportFormat,
   exportFormatSections,
+  isBookTransfer,
+  isMediaListSource,
+  mediaListContents,
+  MEDIA_LIST_CHARS,
+  MediaListError,
   type ArchiveArea,
   type ExportOptions,
   type ExportSection,
+  type MediaListContent,
+  type MediaListSource,
 } from '@taleshelf/contracts';
 import type {
   DataTransfer,
@@ -36,10 +43,11 @@ import type {
 import { api, ApiError } from '@taleshelf/ui/api';
 import { useSession } from '../shell/providers';
 import { useI18n, type MessageKey } from '../../i18n';
-import { ImportFileInput } from '../shared/forms/import-file-input';
+import { ImportFileInput, type ImportFileFormat } from '../shared/forms/import-file-input';
 import { ProgressBar } from '../shared/feedback/progress-bar';
 import { Disclosure } from '../shared/feedback/disclosure';
 import { VisibilityPicker } from '../shared/forms/fields';
+import { readListFile, type FileLists } from '../../lib/media-list-file';
 import { useScore } from '../../lib/score';
 import { AppIcon } from '../shell/brand';
 
@@ -167,6 +175,8 @@ const fileHints = {
   spreadsheet: 'transfer.fileHintSpreadsheet',
   trakt: 'transfer.fileHintTrakt',
   goodreads: 'transfer.fileHintGoodreads',
+  anilist: 'transfer.fileHintAnilist',
+  myanimelist: 'transfer.fileHintMyanimelist',
   taleshelf: 'transfer.fileHintTaleshelf',
 } as const satisfies Record<TransferOptions['source'], MessageKey>;
 type Source = TransferOptions['source'];
@@ -175,6 +185,8 @@ const sourceOrder: Source[] = [
   'netflix',
   'trakt',
   'goodreads',
+  'anilist',
+  'myanimelist',
   'spreadsheet',
   'taleshelf',
 ];
@@ -187,11 +199,43 @@ const guideSteps: Record<Source, MessageKey[]> = {
     'transfer.guide.goodreads.2',
     'transfer.guide.goodreads.3',
   ],
+  anilist: ['transfer.guide.anilist.1', 'transfer.guide.anilist.2', 'transfer.guide.anilist.3'],
+  myanimelist: ['transfer.guide.myanimelist.1', 'transfer.guide.myanimelist.2'],
   spreadsheet: ['transfer.guide.spreadsheet.1', 'transfer.guide.spreadsheet.2'],
   taleshelf: ['transfer.guide.taleshelf.1', 'transfer.guide.taleshelf.2'],
 };
-const NETFLIX_HISTORY = 'https://www.netflix.com/settings/viewed';
-const GOODREADS_EXPORT = 'https://www.goodreads.com/review/import';
+/** Where to get the file: address and the short form shown in the steps. */
+const guideLinks: Partial<Record<Source, { href: string; label: string }>> = {
+  netflix: {
+    href: 'https://www.netflix.com/settings/viewed',
+    label: 'netflix.com/settings/viewed',
+  },
+  goodreads: {
+    href: 'https://www.goodreads.com/review/import',
+    label: 'goodreads.com/review/import',
+  },
+  anilist: { href: 'https://anilist.co/settings/account', label: 'anilist.co/settings/account' },
+  myanimelist: {
+    href: 'https://myanimelist.net/panel.php?go=export',
+    label: 'myanimelist.net/panel.php?go=export',
+  },
+};
+const sourceNames = {
+  letterboxd: 'Letterboxd',
+  netflix: 'Netflix',
+  trakt: 'Trakt',
+  goodreads: 'Goodreads',
+  anilist: 'AniList',
+  myanimelist: 'MyAnimeList',
+};
+const sourceInitials: Partial<Record<Source, string>> = {
+  letterboxd: 'Lb',
+  netflix: 'N',
+  trakt: 'Tr',
+  goodreads: 'Gr',
+  anilist: 'AL',
+  myanimelist: 'MAL',
+};
 
 function useSourceName() {
   const { t } = useI18n();
@@ -200,9 +244,7 @@ function useSourceName() {
       ? t('transfer.spreadsheet')
       : source === 'taleshelf'
         ? t('transfer.taleshelfArchive')
-        : { letterboxd: 'Letterboxd', netflix: 'Netflix', trakt: 'Trakt', goodreads: 'Goodreads' }[
-            source
-          ];
+        : sourceNames[source];
 }
 /**
  * Unmodified service logos where Taleshelf has them: Trakt from the brand folder, Netflix as the
@@ -230,7 +272,7 @@ function SourceMark({ source }: { source: Source }) {
       ) : source === 'taleshelf' ? (
         <AppIcon size={36} />
       ) : (
-        { letterboxd: 'Lb', netflix: 'N', trakt: 'Tr', goodreads: 'Gr' }[source]
+        sourceInitials[source]
       )}
     </span>
   );
@@ -281,6 +323,7 @@ function SourcePicker({
 function SourceGuide({ source }: { source: Source }) {
   const { t } = useI18n();
   const marker = '\uE000';
+  const link = guideLinks[source];
   return (
     <div className="transfer-guide">
       <div>
@@ -291,17 +334,10 @@ function SourceGuide({ source }: { source: Source }) {
             return (
               <li key={key}>
                 {before}
-                {after !== undefined && (
+                {after !== undefined && link && (
                   <>
-                    <a
-                      href={source === 'goodreads' ? GOODREADS_EXPORT : NETFLIX_HISTORY}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-link"
-                    >
-                      {source === 'goodreads'
-                        ? 'goodreads.com/review/import'
-                        : 'netflix.com/settings/viewed'}
+                    <a href={link.href} target="_blank" rel="noreferrer" className="text-link">
+                      {link.label}
                     </a>
                     {after}
                   </>
@@ -321,6 +357,70 @@ function SourceGuide({ source }: { source: Source }) {
         <p>{t(fileHints[source])}</p>
       </div>
     </div>
+  );
+}
+/** Anime or manga, chosen before anything is uploaded; the chosen file shows what it holds. */
+function ListContentPicker({
+  source,
+  value,
+  lists,
+  onChange,
+  disabled,
+}: {
+  source: MediaListSource;
+  value: MediaListContent;
+  lists: FileLists | null;
+  onChange: (content: MediaListContent) => void;
+  disabled: boolean;
+}) {
+  const { t, tp } = useI18n();
+  const name = useId();
+  return (
+    <fieldset className="transfer-sources" disabled={disabled}>
+      <legend className="field-label">{t('transfer.lists.content')}</legend>
+      <div className="transfer-source-grid transfer-content-grid">
+        {mediaListContents.map((content) => {
+          const missing = !!lists && !lists[content];
+          return (
+            <label
+              key={content}
+              className={
+                'transfer-source-card' +
+                (value === content ? ' is-selected' : '') +
+                (missing ? ' is-missing' : '')
+              }
+            >
+              <input
+                type="radio"
+                name={name}
+                value={content}
+                checked={value === content}
+                disabled={missing}
+                aria-label={t(`transfer.lists.${content}`)}
+                aria-describedby={name + '-' + content}
+                onChange={() => onChange(content)}
+              />
+              <span className="transfer-source-text">
+                <strong>{t(`transfer.lists.${content}`)}</strong>
+                <span id={name + '-' + content}>
+                  {t(`transfer.lists.${content}Text`)}
+                  {lists &&
+                    ' · ' +
+                      (lists[content]
+                        ? tp('transfer.lists.entries', lists[content].entries.length)
+                        : t('transfer.lists.missing'))}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {value === 'manga' && (
+        <p className="small muted transfer-content-hint">
+          {t('transfer.lists.mangaHint', { name: sourceNames[source] })}
+        </p>
+      )}
+    </fieldset>
   );
 }
 const steps = ['upload', 'match', 'review', 'apply'] as const;
@@ -447,6 +547,8 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
   const [visibility, setVisibility] = useState<Visibility>(defaultVisibility);
   const [mergePolicy, setMergePolicy] = useState<TransferOptions['mergePolicy']>('KEEP');
   const [mapping, setMapping] = useState('');
+  const [content, setContent] = useState<MediaListContent>('anime');
+  const [lists, setLists] = useState<FileLists | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -456,6 +558,37 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
   const [areas, setAreas] = useState<ArchiveArea[]>([...archiveAreas]);
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [overview, setOverview] = useState(false);
+  const listSource = isMediaListSource(source) ? source : null;
+  // Read here, so that only the chosen list leaves the browser.
+  useEffect(() => {
+    setLists(null);
+    if (!file || !listSource) return;
+    let current = true;
+    readListFile(listSource, file)
+      .then((found) => {
+        if (!current) return;
+        setLists(found);
+        setContent((previous) => (found[previous] ? previous : found.anime ? 'anime' : 'manga'));
+      })
+      .catch((failure: unknown) => {
+        if (!current) return;
+        const problem = failure instanceof MediaListError ? failure.problem : 'format';
+        setFile(null);
+        setError(
+          t(
+            problem !== 'format'
+              ? `transfer.lists.${problem}`
+              : listSource === 'anilist'
+                ? 'transfer.lists.wrongAnilist'
+                : 'transfer.lists.wrongMyanimelist',
+          ),
+        );
+      });
+    return () => {
+      current = false;
+    };
+    // Not `t`: another language does not change what is in the file.
+  }, [file, listSource]);
   const requestedExport = useRef<string | null>(null);
   const startedImport = useRef<string | null>(null);
   const jobHeading = useRef<HTMLHeadingElement>(null);
@@ -469,7 +602,8 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
   const items = transfers.data?.items ?? [];
   const active = items.find((j) => running.includes(j.status) || j.status === 'PREVIEW');
   const job = items.find((j) => j.id === selected) ?? active ?? items[0];
-  const filterReview = reviewOnly && (job?.source !== 'goodreads' || job.status === 'PREVIEW');
+  const books = !!job && isBookTransfer(job);
+  const filterReview = reviewOnly && (!books || job.status === 'PREVIEW');
   const rows = useQuery({
     queryKey: ['transfer-rows', job?.id, page, filterReview, job?.status, job?.summary.processed],
     enabled: !!job && job.kind === 'IMPORT' && !running.includes(job.status),
@@ -554,7 +688,7 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
       session.csrfToken,
     );
   async function upload() {
-    if (!file) return;
+    if (!file || (listSource && !lists?.[content])) return;
     const columns: TransferOptions['columns'] = {};
     for (const line of (source === 'spreadsheet' ? mapping : '')
       .split('\n')
@@ -571,13 +705,18 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
       columns,
       visibility,
       mergePolicy,
+      ...(listSource ? { content } : {}),
     };
     const created = await api<DataTransfer>(
       '/me/transfers/import?filename=' +
         encodeURIComponent(file.name) +
         '&options=' +
         encodeURIComponent(JSON.stringify(options)),
-      { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' } },
+      {
+        method: 'POST',
+        body: listSource ? new Blob([JSON.stringify(lists![content])]) : file,
+        headers: { 'content-type': 'application/octet-stream' },
+      },
       session.csrfToken,
     );
     startedImport.current = created.id;
@@ -640,7 +779,7 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
           {job.status === 'PREVIEW' ? (
             <TransferChoices
               netflix={job.source === 'netflix'}
-              goodreads={job.source === 'goodreads'}
+              goodreads={books}
               visibility={visibility}
               onVisibility={setVisibility}
               mergePolicy={mergePolicy}
@@ -737,7 +876,7 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
           {job.error}
         </p>
       )}
-      {job.source === 'goodreads' &&
+      {books &&
         ['COMPLETED', 'UNDONE', 'CANCELLED', 'FAILED'].includes(job.status) &&
         !!job.summary.total && (
           <Disclosure icon={ListChecks} title={t('transfer.goodreads.results')}>
@@ -935,7 +1074,7 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
             Object.values(job.summary.extras ?? {}).some((area) => area.applied > 0)) && (
             <Disclosure className="transfer-undo" icon={Undo2} title={t('transfer.undo')}>
               <p className="small muted">
-                {t(job.source === 'goodreads' ? 'transfer.goodreads.undo' : 'transfer.undoHint')}
+                {t(books ? 'transfer.goodreads.undo' : 'transfer.undoHint')}
               </p>
               <Button
                 variant="secondary"
@@ -949,6 +1088,25 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
       </div>
     </div>
   ) : null;
+  const fileFormats: Partial<Record<Source, ImportFileFormat>> = {
+    goodreads: {
+      extensions: ['.csv'],
+      dropHint: t('transfer.goodreads.dropHint'),
+      invalid: t('transfer.goodreads.invalidFile'),
+    },
+    anilist: {
+      extensions: ['.json'],
+      dropHint: t('transfer.lists.dropHintAnilist'),
+      invalid: t('transfer.lists.wrongAnilist'),
+      maxBytes: MEDIA_LIST_CHARS,
+    },
+    myanimelist: {
+      extensions: ['.xml', '.gz'],
+      dropHint: t('transfer.lists.dropHintMyanimelist'),
+      invalid: t('transfer.lists.wrongMyanimelist'),
+      maxBytes: MEDIA_LIST_CHARS,
+    },
+  };
   const isNetflix = source === 'netflix';
   const isExport = job?.kind === 'EXPORT';
   const activeView = active && active.id === job?.id;
@@ -988,7 +1146,10 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
               onChange={(value) => {
                 setSource(value);
                 if (value === 'netflix') setMergePolicy('KEEP');
-                if (value === 'goodreads' && file && !/\.csv$/i.test(file.name)) setFile(null);
+                setError('');
+                const wanted = fileFormats[value]?.extensions;
+                if (file && wanted && !wanted.some((end) => file.name.toLowerCase().endsWith(end)))
+                  setFile(null);
               }}
             />
             <SourceGuide source={source} />
@@ -1041,7 +1202,7 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
             )}
             <ImportFileInput
               file={file}
-              csvOnly={source === 'goodreads'}
+              format={fileFormats[source]}
               disabled={busy || !!active}
               onChange={(chosen) => {
                 setFile(chosen);
@@ -1054,11 +1215,23 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
                   setMergePolicy('KEEP');
                 } else if (chosen && /^goodreads_library_export.*\.csv$/i.test(chosen.name))
                   setSource('goodreads');
+                else if (chosen && /^anilist.*\.json$/i.test(chosen.name)) setSource('anilist');
+                else if (chosen && /^(anime|manga)list.*\.xml(\.gz)?$/i.test(chosen.name))
+                  setSource('myanimelist');
               }}
             />
+            {listSource && (
+              <ListContentPicker
+                source={listSource}
+                value={content}
+                lists={lists}
+                onChange={setContent}
+                disabled={busy || !!active}
+              />
+            )}
             <TransferChoices
               netflix={isNetflix}
-              goodreads={source === 'goodreads'}
+              goodreads={isBookTransfer({ source, content: listSource ? content : null })}
               visibility={visibility}
               onVisibility={setVisibility}
               mergePolicy={mergePolicy}
@@ -1077,7 +1250,7 @@ export function DataTransfersSection({ profileVisibility }: { profileVisibility:
             <div className="settings-actions">
               <Button
                 variant="primary"
-                disabled={busy || !!active || !file}
+                disabled={busy || !!active || !file || (!!listSource && !lists?.[content])}
                 onClick={() => void run(upload)}
               >
                 <Upload size={16} />
@@ -1199,7 +1372,7 @@ function ArchiveExtras({
 
 /** What a matched row brings: new viewings or episodes, and what the diary already has. */
 function useRowFacts() {
-  const { t, tp } = useI18n();
+  const { t, tp, status } = useI18n();
   const score = useScore();
   return (row: Preview) => {
     if ('kind' in row) {
@@ -1217,6 +1390,16 @@ function useRowFacts() {
       ].filter((fact): fact is string => !!fact);
     }
     const { payload } = row;
+    if (payload.anime && row.status !== 'REVIEW') {
+      const again = payload.rewatches?.length || Math.max(0, payload.watches.length - 1);
+      return [
+        status(payload.status, payload.type),
+        payload.rating ? score.show(payload.rating) : null,
+        again ? tp('transfer.lists.rewatches', again) : null,
+        payload.private ? t('privacy.private') : null,
+        payload.lists.length ? payload.lists.join(', ') : null,
+      ].filter((fact): fact is string => !!fact);
+    }
     if (!payload.skipLogged || row.status === 'REVIEW') return [];
     return [
       payload.type === 'MOVIE'

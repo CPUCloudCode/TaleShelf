@@ -580,6 +580,20 @@
   opacity: 0;
   cursor: inherit;
 }
+.transfer-content-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.transfer-source-card.is-missing {
+  cursor: default;
+  opacity: 0.55;
+}
+.transfer-content-hint {
+  max-width: 70ch;
+  margin: 0.7rem 0 0;
+}
+.transfer-source-mark.is-myanimelist {
+  font-size: 11px;
+}
 .transfer-source-mark {
   display: grid;
   place-items: center;
@@ -639,6 +653,7 @@
   font-size: 0.85rem;
 }
 .transfer-guide ol {
+  list-style: decimal;
   display: grid;
   gap: 0.4rem;
   margin: 0 0 0.5rem;

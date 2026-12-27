@@ -75,6 +75,10 @@ these two structured sources (see below). Also since December 6, 2026 (second
 round): episode information from your own spreadsheets (CSV/XLSX), the restore of the remaining
 archive sections (books, social, planning, settings), the Trakt account connection through OAuth
 and TMDB lists/episode ratings as a reviewable import (see below).
+Since December 27, 2026, anime from the AniList data export and the MyAnimeList XML export
+(migration `202612310012_anime_import_and_full_export`), as movies and shows with seasons put
+together; manga optionally and in part as first volumes in the book library. The same migration
+completes the account export and adds a privacy note to it.
 
 As of November 12, 2026 implemented (migration `202611120010_calendar`): **Watch calendar** under `/calendar` with "My week" (upcoming episodes of followed shows per day in the account time zone, season premiere/finale, subscription logos, "Just aired, not watched yet" and "Continue watching" with +1), "Season" (an AniChart-like chart for the previous, current and next season with New/New season/Continuing, genre, sorting, "In my subscriptions", list shortcut; usable without signing in) and "Movie releases" (cinema and digital in the account country, by week). Everything precomputed by the worker, times optionally through TVmaze. Details: [Architecture](ARCHITECTURE.md#watch-calendar-november-12-2026). Implemented since: a waiting strategy per show ("full seasons", November 14, 2026) and a bundled daily episode reminder (`DAILY_EPISODES`), both described below; iCal subscription since November 14.
 

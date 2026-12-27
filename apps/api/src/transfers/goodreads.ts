@@ -7,17 +7,24 @@ import {
 } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import type { Prisma } from '@taleshelf/database';
+import { anilistMedia, type AnilistMedia } from '@taleshelf/metadata';
 import {
   bookSearchInput,
+  defaultLocale,
+  isLocale,
+  isMediaListSource,
+  readMediaList,
   transferOptions,
   type BookImportCandidate,
   type BookImportPayload,
+  type MediaListSource,
   type TransferSummary,
 } from '@taleshelf/contracts';
 import { BookCatalogService } from '../books/catalog.js';
 import { CACHE, DB, LOG, type Logger, type PrismaClient } from '../platform.js';
 import { acquireLease } from '../sync/redis-lease.js';
 import { parseGoodreads, goodreadsTitle, sameGoodreadsBook } from './goodreads-parse.js';
+import { mangaPick, planManga } from './manga.js';
 import { applyGoodreadsBook, undoGoodreadsBook } from './goodreads-library.js';
 
 const active = ['QUEUED', 'MATCHING', 'IMPORTING', 'UNDOING'];
@@ -25,7 +32,7 @@ const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.Inp
 type Job = Prisma.DataTransferGetPayload<object>;
 type Tx = Prisma.TransactionClient;
 
-/** Book transfers use the same persistent preview and checkpoints as film transfers. Catalog
+/** Goodreads libraries and manga lists. Book transfers use the same persistent preview and checkpoints as film transfers. Catalog
  * resolution and personal book operations run in the API, which owns both services. */
 @Injectable()
 export class GoodreadsTransfers implements OnModuleInit, OnModuleDestroy {
@@ -59,7 +66,10 @@ export class GoodreadsTransfers implements OnModuleInit, OnModuleDestroy {
           kind: 'IMPORT',
           status: { in: active },
           expiresAt: { gt: new Date() },
-          options: { path: ['source'], equals: 'goodreads' },
+          OR: [
+            { options: { path: ['source'], equals: 'goodreads' } },
+            { options: { path: ['content'], equals: 'manga' } },
+          ],
         },
         orderBy: { updatedAt: 'asc' },
       });
@@ -69,7 +79,11 @@ export class GoodreadsTransfers implements OnModuleInit, OnModuleDestroy {
       try {
         if (job.status === 'QUEUED') {
           if (!job.upload) throw new Error('Quelldatei fehlt.');
-          const parsed = parseGoodreads(job.upload);
+          const options = transferOptions.parse(job.options);
+          const parsed = isMediaListSource(options.source)
+            ? await this.readManga(options.source, job.upload, options.language)
+            : parseGoodreads(job.upload);
+          if (!(await lease.owned())) return;
           await this.commit(job, async (tx) => {
             await tx.importRow.createMany({
               data: parsed.rows.map((payload, position) => ({
@@ -195,6 +209,28 @@ export class GoodreadsTransfers implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** The stored list plus titles and authors, which AniList's own export does not contain. */
+  private async readManga(source: MediaListSource, upload: Uint8Array, language?: string) {
+    const list = readMediaList(source, 'manga', Buffer.from(upload).toString('utf8'));
+    const names = new Map<number, AnilistMedia>();
+    try {
+      const found = await anilistMedia(
+        list.entries.map((entry) => entry.id),
+        { type: 'MANGA', by: source },
+      );
+      for (const item of found) {
+        const id = source === 'anilist' ? item.id : item.malId;
+        if (id) names.set(id, item);
+      }
+    } catch {
+      throw new Error(
+        'AniList ist gerade nicht erreichbar. Titel und Autor:innen der Manga kommen von dort. Bitte in ein paar Minuten fortsetzen.',
+      );
+    }
+    const locale = language?.slice(0, 2);
+    return planManga(list, names, isLocale(locale) ? locale : defaultLocale);
+  }
+
   private async commit(job: Job, action: (tx: Tx) => Promise<void>) {
     return this.db.$transaction(
       async (tx) => {
@@ -302,7 +338,8 @@ export class GoodreadsTransfers implements OnModuleInit, OnModuleDestroy {
       );
       if (result) return result;
     }
-    const title = goodreadsTitle(source.title) || source.title;
+    const manga = source.manga;
+    const title = manga ? source.title : goodreadsTitle(source.title) || source.title;
     const query = bookSearchInput.parse({
       q: (title.length < 2 ? `${title} ${source.author}` : title).slice(0, 120),
       language,
@@ -329,11 +366,33 @@ export class GoodreadsTransfers implements OnModuleInit, OnModuleDestroy {
         if (!duplicate) candidates.push(candidate);
       }
     };
-    await searchExternal(`${title} ${source.author}`.slice(0, 120));
-    if (
-      !candidates.some((candidate) => sameGoodreadsBook(source, candidate)) &&
-      query.q !== `${title} ${source.author}`.slice(0, 120)
-    )
+    const full = `${title} ${source.author}`.trim().slice(0, 120);
+    if (manga) {
+      if (!mangaPick(manga, candidates).pick) await searchExternal(full);
+      // Webtoons rarely exist as books: a second search would only cost time and requests.
+      if (!mangaPick(manga, candidates).pick && manga.country === 'JP')
+        await searchExternal(`${title.slice(0, 116)} 1`);
+      const { pick, ranked } = mangaPick(manga, candidates);
+      if (!choice && pick) {
+        const result = await attempt(() => importCandidate(pick));
+        if (result) return result;
+      }
+      return {
+        status: 'REVIEW',
+        payload: json({ ...source, workId: undefined, editionId: undefined }),
+        candidates: json(
+          [...ranked, ...candidates.filter((candidate) => !ranked.includes(candidate))].slice(
+            0,
+            20,
+          ),
+        ),
+        message: unavailable
+          ? 'Buchquellen teilweise nicht erreichbar. Bitte Zuordnung prüfen oder erneut versuchen.'
+          : 'Kein Band 1 dieser Reihe gefunden. Bitte Buch auswählen, ISBN eingeben oder überspringen.',
+      };
+    }
+    await searchExternal(full);
+    if (!candidates.some((candidate) => sameGoodreadsBook(source, candidate)) && query.q !== full)
       await searchExternal(query.q);
     const exact = candidates.filter((candidate) => sameGoodreadsBook(source, candidate));
     if (!choice && exact.length === 1 && source.isbns.length < 2) {

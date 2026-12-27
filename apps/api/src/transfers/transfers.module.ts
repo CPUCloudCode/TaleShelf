@@ -20,18 +20,26 @@ import {
 import { ApiTags, ApiCookieAuth, ApiConsumes } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { z } from 'zod';
 import {
   archiveAreas,
   bookIsbn,
   exportOptions,
+  isBookTransfer,
   isLocale,
+  isMediaListSource,
+  MEDIA_LIST_CHARS,
+  MediaListError,
+  readMediaList,
   tmdbLanguages,
   transferOptions,
   transferMergePolicy,
   visibility,
   type BookImportCandidate,
   type BookImportPayload,
+  type MediaListContent,
+  type MediaListSource,
 } from '@taleshelf/contracts';
 import { AuthModule } from '../auth/auth.module.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -104,16 +112,47 @@ function toTransfer<T extends { options: unknown }>(row: T) {
     typeof options === 'object' && options && 'source' in options
       ? transferOptions.shape.source.safeParse(options.source)
       : { success: false as const };
+  const content =
+    typeof options === 'object' && options && 'content' in options
+      ? transferOptions.shape.content.safeParse(options.content)
+      : { success: false as const };
   return {
     ...data,
     visibility: parsed.success ? parsed.data : 'PRIVATE',
     mergePolicy: merge.success ? merge.data : 'KEEP',
     source: source.success ? source.data : null,
+    content: content.success ? (content.data ?? null) : null,
   };
 }
 function id(value: string) {
   if (!z.uuid().safeParse(value).success) throw new BadRequestException('Ungültige ID.');
   return value;
+}
+/**
+ * AniList and MyAnimeList: only the chosen list is kept. The browser already leaves out the rest of
+ * the AniList file (e-mail, messages, activity); files sent directly are reduced here the same way.
+ */
+function mediaListUpload(source: MediaListSource, content: MediaListContent, body: Buffer) {
+  try {
+    const text =
+      body[0] === 0x1f && body[1] === 0x8b
+        ? gunzipSync(body, { maxOutputLength: MEDIA_LIST_CHARS })
+        : body;
+    return Buffer.from(JSON.stringify(readMediaList(source, content, text.toString('utf8'))));
+  } catch (error) {
+    const problem = error instanceof MediaListError ? error.problem : 'format';
+    throw new BadRequestException(
+      problem === 'empty'
+        ? content === 'manga'
+          ? 'Die Datei enthält keine Manga-Liste.'
+          : 'Die Datei enthält keine Anime-Liste.'
+        : problem === 'size'
+          ? 'Die Liste ist zu groß (höchstens 10.000 Einträge).'
+          : source === 'anilist'
+            ? 'Das ist kein Datenexport von AniList (JSON).'
+            : 'Das ist kein Listenexport von MyAnimeList (XML oder XML.GZ).',
+    );
+  }
 }
 /** Creates an import or export job (rate limit: ten per hour, one open transfer). */
 export async function createTransfer(
@@ -220,7 +259,7 @@ class TransfersController {
       .string()
       .min(1)
       .max(160)
-      .regex(/^[^/\\]+\.(zip|csv|xlsx|json)$/i)
+      .regex(/^[^/\\]+\.(zip|csv|xlsx|json|xml|gz)$/i)
       .refine((name) =>
         [...name].every((char) => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127),
       )
@@ -239,16 +278,23 @@ class TransfersController {
       .safeParse(input);
     if (!filename.success || !options.success)
       throw new BadRequestException('Dateiname oder Importoptionen ungültig.');
-    if (options.data.source === 'goodreads') {
-      if (!/\.csv$/i.test(filename.data))
-        throw new BadRequestException('Bitte den Goodreads-CSV-Export hochladen.');
-    } else if (!this.env.TMDB_ACCESS_TOKEN) {
+    const { source } = options.data;
+    const list = isMediaListSource(source);
+    // Which list an import is about decides who processes it, so it is always stored with it.
+    if (list) options.data.content ??= 'anime';
+    else delete options.data.content;
+    if (/\.(xml|gz)$/i.test(filename.data) && !list)
+      throw new BadRequestException('Dateiname oder Importoptionen ungültig.');
+    if (source === 'goodreads' && !/\.csv$/i.test(filename.data))
+      throw new BadRequestException('Bitte den Goodreads-CSV-Export hochladen.');
+    if (!isBookTransfer(options.data) && !this.env.TMDB_ACCESS_TOKEN) {
       throw new ServiceUnavailableException(
         'TMDB ist nicht konfiguriert. Der Import benötigt echte Metadaten.',
       );
     }
+    const upload = list ? mediaListUpload(source, options.data.content!, body) : body;
     const fingerprint = createHash('sha256')
-      .update(body)
+      .update(upload)
       .update(JSON.stringify(options.data))
       .digest('hex');
     const duplicate = await this.db.dataTransfer.findFirst({
@@ -267,7 +313,7 @@ class TransfersController {
       'IMPORT',
       filename.data,
       options.data,
-      new Uint8Array(body),
+      new Uint8Array(upload),
       fingerprint,
     );
   }
@@ -308,7 +354,7 @@ class TransfersController {
       }),
       this.db.importRow.count({ where }),
     ]);
-    if (toTransfer(job).source === 'goodreads') {
+    if (isBookTransfer(toTransfer(job))) {
       const entries = await this.db.bookEntry.findMany({
         where: {
           userId: job.userId,
@@ -425,7 +471,7 @@ class TransfersController {
       for (const item of decisions) {
         const row = byId.get(item.rowId)!;
         const payload = row.payload as Record<string, unknown>;
-        if (toTransfer(job).source === 'goodreads' && !('skip' in item)) {
+        if (isBookTransfer(toTransfer(job)) && !('skip' in item)) {
           const candidates = row.candidates as unknown as BookImportCandidate[];
           const choice =
             'bookCandidate' in item

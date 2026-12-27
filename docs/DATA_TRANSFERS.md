@@ -2,21 +2,23 @@
 
 Since November 11, 2026, the complete JSON account export also contains private saved library views, the blind rating setting and theory time capsules with referenced title/episode data. **Sealed capsule texts are included in your own export**, even before they are opened in the app. The archive restore (see below) restores the movie/show library and, since December 6, 2026, also books, social, planning and settings; time capsules, criteria ratings and images stay archived.
 
-Settings → **Import & Export** (`/settings?section=data`). Files can be added by drag and drop or file selection. For Letterboxd, the complete ZIP is recommended, without unpacking; individual exported CSV files are possible too. Movie/show imports and exports run in the BullMQ worker; Goodreads imports run in the API process with the book services. The API accepts files and decisions; personal library data is only written after explicit confirmation.
+Settings → **Import & Export** (`/settings?section=data`). Files can be added by drag and drop or file selection. For Letterboxd, the complete ZIP is recommended, without unpacking; individual exported CSV files are possible too. Movie/show imports and exports run in the BullMQ worker; Goodreads and manga imports run in the API process with the book services. The API accepts files and decisions; personal library data is only written after explicit confirmation.
 
 ## Supported data
 
-| Source                          | What is imported                                                                                                             |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Letterboxd ZIP / individual CSV | `watched.csv`, `watchlist.csv`, `ratings.csv`, `diary.csv`, `reviews.csv`, `likes/films.csv`, `lists/*.csv`                  |
-| Your own CSV                    | UTF-8, comma or semicolon, quoted fields and multi-line texts; common German/English columns and your own mapping            |
-| Excel                           | `.xlsx`, all sheets with a title/ID column; stored cell values, no execution of formulas or macros                           |
-| Taleshelf library CSV           | `library.csv` from the export with the source "Your spreadsheet" and rating scale 100                                        |
-| Trakt export (ZIP / JSON)       | History with episodes, watched titles, ratings (movies, shows, seasons, episodes), watchlist, favorites, lists               |
-| Trakt account connection        | The same data fetched directly through OAuth (Settings → Connections), then a preview as with the file import                |
-| Goodreads CSV                   | Books with reading status, ratings, reading dates, page counts, private notes, review drafts and your own shelves            |
-| TMDB account                    | Your own TMDB lists and episode ratings on request as an import to check; continuously in the TMDB sync (Connections → TMDB) |
-| Taleshelf archive               | `taleshelf.json` (ZIP or file): library with watch events and episodes, lists, books, social, planning, settings             |
+| Source                          | What is imported                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Letterboxd ZIP / individual CSV | `watched.csv`, `watchlist.csv`, `ratings.csv`, `diary.csv`, `reviews.csv`, `likes/films.csv`, `lists/*.csv`                    |
+| Your own CSV                    | UTF-8, comma or semicolon, quoted fields and multi-line texts; common German/English columns and your own mapping              |
+| Excel                           | `.xlsx`, all sheets with a title/ID column; stored cell values, no execution of formulas or macros                             |
+| Taleshelf library CSV           | `library.csv` from the export with the source "Your spreadsheet" and rating scale 100                                          |
+| Trakt export (ZIP / JSON)       | History with episodes, watched titles, ratings (movies, shows, seasons, episodes), watchlist, favorites, lists                 |
+| Trakt account connection        | The same data fetched directly through OAuth (Settings → Connections), then a preview as with the file import                  |
+| Goodreads CSV                   | Books with reading status, ratings, reading dates, page counts, private notes, review drafts and your own shelves              |
+| AniList data export (JSON)      | Anime as movies and shows, or manga as books, with status, ratings, episodes, dates, rewatches, notes, custom lists, favorites |
+| MyAnimeList export (XML)        | Anime list or manga list (`.xml.gz` or `.xml`) with status, ratings, episodes, dates, rewatches, comments and tags             |
+| TMDB account                    | Your own TMDB lists and episode ratings on request as an import to check; continuously in the TMDB sync (Connections → TMDB)   |
+| Taleshelf archive               | `taleshelf.json` (ZIP or file): library with watch events and episodes, lists, books, social, planning, settings               |
 
 Your own spreadsheets support title, year, MOVIE/TV, TMDB ID, IMDb ID, status, rating, watch date, favorite, note, review, list name as well as season and episode. The rating scale is chosen explicitly (5, 10 or 100); Letterboxd always uses 5. Zero stars stay without a rating. Custom columns are mapped as `column name=field`. Date values: `YYYY-MM-DD`, `DD.MM.YYYY` or real Excel date cells. Ambiguous date formats and unsuitable ratings are reported with the line number.
 
@@ -37,6 +39,31 @@ Sign in to Goodreads under [My Books → Import/Export](https://www.goodreads.co
 - 1–5 stars correspond to 20–100 points, 0 means unrated. For completed books, `Date Read` is taken over as the completion date, and `Date Added` as the date added for new entries. `Read Count` minus one (at least zero) corresponds to rereads. The page counts of completed books count as read. Missing reading dates are not invented.
 - Imported reviews stay private drafts. Private Notes become private notes. Existing reviews and permissions are kept. Ownership details, shelf positions and other people's ratings are not imported.
 - Preview and confirmation, conflict choice, background processing, resuming and conditional undo use the same transfers as other sources. Book matching and writes run in the API process with the existing book source registry. Before confirmation, only catalog data and the preview are stored. New entries and lists use the chosen visibility, preselected from the profile visibility as with other sources. Existing book lists of the same visibility are extended without duplicate books.
+
+## AniList and MyAnimeList
+
+- **AniList:** [Settings → Account](https://anilist.co/settings/account) → GDPR Data Download gives one JSON file with everything AniList stores, the anime and the manga list among it.
+- **MyAnimeList:** [Export](https://myanimelist.net/panel.php?go=export) gives one file per list. It is a `.xml.gz`; Windows often hides the second extension. The unpacked XML works too.
+
+**Only the chosen list leaves the browser.** The AniList file also contains the e-mail address, the IP address, messages, notifications and the whole activity. `readMediaLists` in the contracts package reduces both formats to the same small list (`taleshelf-media-list`: ID, status, rating, progress, dates, rewatches, notes, custom list names, place among the favorites). The web app runs it before the upload, the API again before storing, so a file sent directly to the API is reduced the same way. Anime or manga is chosen before the upload; the choice shows how many entries of each the file holds. Each run handles one of the two (`options.content`).
+
+### Anime
+
+Both services count each season as an entry of its own, TMDB counts shows with seasons. The worker uses the open mapping list [anibridge-mappings](https://github.com/anibridge/anibridge-mappings) (MIT, new version daily): it names the TMDB movie or show, season and episodes for each AniList or MyAnimeList ID. The worker downloads it on first use, keeps the parts it needs in Redis and renews them after three days. While GitHub is unreachable, the older copy is used; without any copy the import stops with a message and can be continued later.
+
+- Entries of the same show become one row. If the list offers two numberings for the same episodes, the one TMDB knows is used. Entries that only have a TVDB ID are looked up at TMDB with it. Entries missing from the list are searched by title; for AniList, titles come from its public API by ID, since the export has none.
+- An entry is a movie if its only episode is a movie at TMDB or the source says "Movie". A season that also exists as compilation movies stays a season.
+- **Status of a show:** watching, rewatching, paused and dropped win in this order over completed seasons. If everything on the list is completed, the show is "Completed" once at least 85 % of the aired episodes of every regular season are covered, otherwise "Watching": a season is still missing.
+- **Ratings:** the show gets the average of its rated seasons, weighted by episodes. Shows with several TMDB seasons also get season ratings. The rating of a single special goes to that episode; specials with several episodes have no place for a rating, and the row says so.
+- **Dates are not invented.** The first episode gets the start day, the last one the end day, all others count as watched without a date. Days on which only the list was filled in are left out: six or more titles with the same day, or a whole season finished on the day it was added without a start. The preview says how many entries this concerns.
+- **Rewatches** become undated viewings. For shows they are batches like rewatches entered in the app (`rewatchCount`).
+- **Private entries** (AniList) stay private whatever visibility was chosen, including the lists they are on. Favorites without a list entry have no status and are not imported.
+
+### Manga
+
+This makes only limited sense, so it is a separate choice with a note. AniList and MyAnimeList list whole series, the book catalog single volumes. A series is matched to its **first volume**: it gets the status as far as it is true for volume 1 (read from one finished volume or ten chapters on), rating, custom lists and start day. The position in the series, such as "reading, 12 volumes, 120 chapters", goes into the private note. No other volumes are marked as read. Titles and authors come from AniList by ID, for MyAnimeList too. A book is only chosen automatically if author and title match and it is volume 1. Webtoons and manhwa rarely exist as books and mostly have to be skipped.
+
+Limits: 10,000 entries per list, 120 MB unpacked file. Apply and undo are in migration `202612310012_anime_import_and_full_export`.
 
 ## Trakt
 
@@ -112,10 +139,10 @@ Under "Export data", all areas are preselected for the Taleshelf archive and can
 | Lists & favorites   | Movie and show lists with their order, published lists, suggestions for lists and saved lists, saved views, favorite titles and favorites for people, characters, companies, networks and book authors                                                                        |
 | Social & community  | Friendships, follows, blocks, recommendations, memberships, your own posts, comments, polls and interactions                                                                                                                                                                  |
 | Planning & calendar | Watch nights, suggested dates, your own votes and invitation information (without addresses of link guests), Watch Circles with your own suggestions and votes, show notes, theory time capsules, recommendation settings, streaming subscriptions and calendar configuration |
-| Profile & settings  | Profile and images, privacy, rating and statistics settings, notifications, transfer history and settings for TMDB/Hardcover                                                                                                                                                  |
+| Profile & settings  | Profile and images, privacy, rating and statistics settings, notifications, transfer history and settings for TMDB/Hardcover/Trakt, account log, developer access, verification requests, restrictions with their reason                                                      |
 | Support & feedback  | Your own tickets, visible replies and suggestions for improvement with your own comments and votes                                                                                                                                                                            |
 
-The selection controls the queries in the database. The job-bound function determines the owner from the transfer created by the API and reads a consistent repeatable-read snapshot. The worker keeps its existing table boundaries. Credentials, sessions, sharing and invitation secrets and internal support messages are missing from the archive. It contains your own data and content shared with the account, such as replies to your own tickets.
+The selection controls the queries in the database. The job-bound function determines the owner from the transfer created by the API and reads a consistent repeatable-read snapshot. The worker keeps its existing table boundaries. Credentials, sessions, sharing and invitation secrets, hashes, internal support messages, and internal notes and names behind moderation decisions are missing from the archive. A privacy note in the account's language (`PRIVACY.txt`, `DATENSCHUTZ.txt`, …) says so and names purposes, sources, recipients, retention and rights, so that an archive with all sections serves as a copy under Art. 15 and 20 GDPR. Community bans and moderation log entries about the person are part of "Social & community". When a new table with personal data is added, add it to `taleshelf_transfer_export` as well. It contains your own data and content shared with the account, such as replies to your own tickets.
 
 | Format                                | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

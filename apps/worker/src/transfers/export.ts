@@ -1,5 +1,6 @@
 import { zipSync, strToU8 } from 'fflate';
 import { exportOptions, type ExportOptions } from '@taleshelf/contracts';
+import { privacyNote } from './export-privacy.js';
 
 type Row = Record<string, unknown>;
 export type ExportSnapshot = Record<string, Row[] | Row | string>;
@@ -638,7 +639,7 @@ function goodreads(files: Files, lib: Library) {
 
 const instructions: Record<ExportOptions['format'], string> = {
   archive:
-    'taleshelf.json contains the selected sections and their catalog references. It preserves exact values, but there is currently no full account restore from JSON.\n' +
+    'taleshelf.json contains the selected sections and their catalog references with exact values. The import source “Taleshelf archive” restores the library, lists, books, planning and settings from it; everything else stays archived.\n' +
     'If present, library.csv can be imported into Taleshelf using Spreadsheet, rating scale 100. It covers basic film/TV tracking and list membership for library entries.',
   spreadsheet:
     'library.csv covers film/TV status, ratings, favourites, notes, reviews and dated title-level viewings. Import into Taleshelf using Spreadsheet, rating scale 100. Use the JSON archive for episode-level history and other account data.',
@@ -662,6 +663,7 @@ export function exportArchive(data: ExportSnapshot, options = exportOptions.pars
     case 'archive': {
       const snapshot = { ...data };
       delete snapshot._timeZone;
+      delete snapshot._locale;
       files['taleshelf.json'] = strToU8(
         JSON.stringify(
           {
@@ -677,6 +679,8 @@ export function exportArchive(data: ExportSnapshot, options = exportOptions.pars
       );
       if (options.sections.includes('movies') || options.sections.includes('series'))
         spreadsheet(files, lib);
+      const note = privacyNote((data.profile as Row | undefined)?.locale ?? data._locale);
+      files[note.name] = strToU8(note.text);
       break;
     }
     case 'spreadsheet':

@@ -26,7 +26,7 @@ export function BringStep({ onNext, onBack }: StepProps) {
     {
       icon: Upload,
       title: 'onb.bring.import',
-      names: 'Netflix, Letterboxd, Goodreads, Trakt, CSV, Excel',
+      names: 'Netflix, Letterboxd, Goodreads, Trakt, AniList, MyAnimeList, CSV, Excel',
       text: 'onb.bring.importText',
       go: 'onb.bring.importGo',
       href: '/settings?section=data',

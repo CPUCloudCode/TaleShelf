@@ -9,6 +9,7 @@ export {
   type TmdbGateOptions,
 } from './rate-limit.js';
 export type { ProviderGate } from './rate-limit.js';
+export { anilistMedia, type AnilistMedia } from './anilist.js';
 import type { PrismaClient, Prisma } from '@taleshelf/database';
 import type { MediaCard } from '@taleshelf/contracts';
 
@@ -414,12 +415,19 @@ export class TmdbProvider implements MetadataProvider {
   }
   async findImdb(type: 'MOVIE' | 'TV', imdbId: string) {
     if (!/^tt\d{5,12}$/.test(imdbId)) throw new Error('Invalid IMDb ID');
+    return this.find(type, imdbId, 'imdb_id');
+  }
+  async findTvdb(tvdbId: string) {
+    if (!/^[1-9]\d{0,9}$/.test(tvdbId)) throw new Error('Invalid TVDB ID');
+    return this.find('TV', tvdbId, 'tvdb_id');
+  }
+  private async find(type: 'MOVIE' | 'TV', id: string, source: 'imdb_id' | 'tvdb_id') {
     const result = z
       .object({
         movie_results: z.array(z.unknown()).default([]),
         tv_results: z.array(z.unknown()).default([]),
       })
-      .parse(await this.request('find/' + imdbId, { external_source: 'imdb_id' }));
+      .parse(await this.request('find/' + id, { external_source: source }));
     return parseResults(titleSchema, type === 'MOVIE' ? result.movie_results : result.tv_results);
   }
   /** Multi search across films and series; people are excluded. */

@@ -5,6 +5,8 @@ import type { Prisma, PrismaClient } from '@taleshelf/database';
 import { TmdbProvider, TmdbError, tmdbGate } from '@taleshelf/metadata';
 import {
   exportOptions,
+  isBookTransfer,
+  isMediaListSource,
   transferOptions,
   type ImportPayload,
   type TransferSummary,
@@ -12,6 +14,7 @@ import {
 import { parseUpload } from './parse.js';
 import { ImportMatcher } from './match.js';
 import { matchNetflix } from './netflix-match.js';
+import { matchAnime, readAnime } from './anime-match.js';
 import { exportArchive, type ExportSnapshot } from './export.js';
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -63,7 +66,7 @@ export async function processTransfer(
 ) {
   let job = await db.dataTransfer.findUnique({ where: { id } });
   if (!job || job.expiresAt <= new Date()) return;
-  if (job.kind === 'IMPORT' && transferOptions.parse(job.options).source === 'goodreads') return;
+  if (job.kind === 'IMPORT' && isBookTransfer(transferOptions.parse(job.options))) return;
   const matcher = instanceMatcher.forLanguage(
     job.kind === 'IMPORT' ? transferOptions.parse(job.options).language : undefined,
   );
@@ -86,7 +89,10 @@ export async function processTransfer(
   if (job.kind !== 'IMPORT') return;
   if (job.status === 'QUEUED') {
     if (!job.upload) throw new Error('Quelldatei fehlt.');
-    const parsed = await parseUpload(job.upload, job.filename, transferOptions.parse(job.options));
+    const options = transferOptions.parse(job.options);
+    const parsed = isMediaListSource(options.source)
+      ? await readAnime(matcher, options.source, job.upload)
+      : await parseUpload(job.upload, job.filename, options);
     await db.$transaction(async (tx) => {
       const claimed = await tx.dataTransfer.updateMany({
         where: { id, status: 'QUEUED' },
@@ -132,6 +138,22 @@ export async function processTransfer(
       if (!row) break;
       try {
         const source = row.payload as unknown as ImportPayload;
+        if (source.anime) {
+          // AniList and MyAnimeList: seasons as entries of their own, put together per show.
+          const outcome = await matchAnime(db, matcher, source);
+          await db.importRow.update({
+            where: { id: row.id },
+            data: {
+              status: outcome.status,
+              payload: json(outcome.payload),
+              mediaId: outcome.mediaId,
+              candidates: json(outcome.candidates),
+              message: outcome.message,
+            },
+          });
+          await updateSummary(db, id);
+          continue;
+        }
         if (source.skipLogged || source.episodeTitles || source.alternative) {
           // Netflix: episodes by title, no years, nothing already logged twice.
           const outcome = await matchNetflix(db, matcher, row.id, source);
@@ -356,7 +378,8 @@ export async function startTransfers(
       await db.dataTransfer.deleteMany({ where: { expiresAt: { lte: new Date() } } });
       const pending = await db.$queryRaw<{ id: string }[]>`SELECT id FROM "DataTransfer"
         WHERE status IN ('QUEUED','MATCHING','IMPORTING','UNDOING') AND "expiresAt">now()
-        AND options->>'source' IS DISTINCT FROM 'goodreads' ORDER BY "createdAt" LIMIT 100`;
+        AND options->>'source' IS DISTINCT FROM 'goodreads'
+        AND options->>'content' IS DISTINCT FROM 'manga' ORDER BY "createdAt" LIMIT 100`;
       for (const transfer of pending)
         await queue.add('transfer', transfer, {
           jobId: transfer.id,

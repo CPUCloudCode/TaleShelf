@@ -14,7 +14,7 @@ const de = {
   'transfer.format.simkl': 'Simkl (CSV)',
   'transfer.format.goodreads': 'Goodreads, The StoryGraph & Hardcover (CSV)',
   'transfer.hint.archive':
-    'Das ZIP enthält die ausgewählten Daten. Filme und Serien samt Episodenverlauf lassen sich mit der Quelle „Taleshelf-Archiv“ wiederherstellen; Bücher, Social-Daten und Einstellungen bleiben archiviert.',
+    'Das ZIP enthält die ausgewählten Daten. Filme, Serien samt Episodenverlauf, Listen, Bücher, Planung und Einstellungen lassen sich mit der Quelle „Taleshelf-Archiv“ wiederherstellen, der Rest bleibt archiviert. Mit allen Bereichen ist es eine Kopie deiner Daten nach Art. 15 und 20 DSGVO. Eine beiliegende Datei nennt Zwecke, Empfänger, Speicherdauer, deine Rechte und was nicht enthalten ist.',
   'transfer.hint.spreadsheet':
     'Film- und Serieneinträge, Bewertungen, Sichtungen sowie Folgen und Staffelwertungen (Spalten Season/Episode). In Taleshelf mit „Eigene Tabelle“ und Skala 100 importierbar.',
   'transfer.hint.letterboxd':
@@ -38,7 +38,7 @@ const de = {
   'transfer.description.social': 'Freunde, Follows, Empfehlungen, Beiträge und Reaktionen',
   'transfer.description.planning': 'Watchpartys, Seriennotizen, Zeitkapseln und Kalender',
   'transfer.description.profile':
-    'Profilbilder, Privatsphäre, Benachrichtigungen und Übertragungsverlauf',
+    'Profil, E-Mail-Adresse, Bilder, Privatsphäre, Benachrichtigungen, Kontoprotokoll, Verbindungen, Entwicklerzugänge, Verifizierung und Sperren',
   'transfer.description.support': 'Eigene Tickets, Antworten und Verbesserungsvorschläge',
 };
 type Messages = Record<keyof typeof de, string>;
@@ -59,7 +59,7 @@ const en: Messages = {
   'transfer.format.simkl': 'Simkl (CSV)',
   'transfer.format.goodreads': 'Goodreads, The StoryGraph & Hardcover (CSV)',
   'transfer.hint.archive':
-    'The ZIP contains the selected data. Films and TV shows, including episode history, can be restored with the “Taleshelf archive” source; books, social data and settings stay archived.',
+    'The ZIP contains the selected data. Films, shows with their episode history, lists, books, planning and settings can be restored with the “Taleshelf archive” source; the rest stays archived. With all sections, it is a copy of your data under Art. 15 and 20 GDPR. An enclosed file names purposes, recipients, retention, your rights and what is not included.',
   'transfer.hint.spreadsheet':
     'Film and TV entries, ratings, viewings plus episodes and season ratings (Season/Episode columns). Import into Taleshelf using Spreadsheet and scale 100.',
   'transfer.hint.letterboxd':
@@ -82,7 +82,8 @@ const en: Messages = {
   'transfer.description.lists': 'Film and TV lists, favourites and saved views',
   'transfer.description.social': 'Friends, follows, recommendations, posts and reactions',
   'transfer.description.planning': 'Watch parties, TV notes, time capsules and calendar',
-  'transfer.description.profile': 'Profile images, privacy, notifications and transfer history',
+  'transfer.description.profile':
+    'Profile, e-mail address, images, privacy, notifications, account log, connections, developer access, verification and restrictions',
   'transfer.description.support': 'Your tickets, replies and suggestions',
 };
 
@@ -102,7 +103,7 @@ const fr: Messages = {
   'transfer.format.simkl': 'Simkl (CSV)',
   'transfer.format.goodreads': 'Goodreads, The StoryGraph et Hardcover (CSV)',
   'transfer.hint.archive':
-    'Le ZIP contient les données choisies. Films et séries, historique des épisodes compris, se restaurent avec la source « Archive Taleshelf » ; livres, données sociales et réglages restent archivés.',
+    'Le ZIP contient les données choisies. Films, séries avec l’historique des épisodes, listes, livres, planification et réglages se restaurent avec la source « Archive Taleshelf » ; le reste demeure archivé. Avec toutes les rubriques, c’est une copie de tes données au sens des art. 15 et 20 du RGPD. Un fichier joint indique finalités, destinataires, durée de conservation, tes droits et ce qui n’est pas inclus.',
   'transfer.hint.spreadsheet':
     'Films, séries, notes, visionnages ainsi qu’épisodes et notes de saisons (colonnes Season/Episode). Dans Taleshelf, choisissez Tableur et l’échelle 100.',
   'transfer.hint.letterboxd':
@@ -125,7 +126,8 @@ const fr: Messages = {
   'transfer.description.lists': 'Listes de films et séries, favoris et vues enregistrées',
   'transfer.description.social': 'Amis, abonnements, recommandations, publications et réactions',
   'transfer.description.planning': 'Séances, notes de séries, capsules et calendrier',
-  'transfer.description.profile': 'Images de profil, confidentialité, notifications et transferts',
+  'transfer.description.profile':
+    'Profil, adresse e-mail, images, confidentialité, notifications, journal du compte, connexions, accès développeur, vérification et restrictions',
   'transfer.description.support': 'Vos tickets, réponses et suggestions',
 };
 
@@ -145,7 +147,7 @@ const es: Messages = {
   'transfer.format.simkl': 'Simkl (CSV)',
   'transfer.format.goodreads': 'Goodreads, The StoryGraph y Hardcover (CSV)',
   'transfer.hint.archive':
-    'El ZIP contiene los datos seleccionados. Películas y series, con el historial de episodios, se restauran con la fuente «Archivo de Taleshelf»; libros, datos sociales y ajustes quedan archivados.',
+    'El ZIP contiene los datos seleccionados. Películas, series con el historial de episodios, listas, libros, planificación y ajustes se restauran con la fuente «Archivo de Taleshelf»; el resto queda archivado. Con todas las secciones es una copia de tus datos según los arts. 15 y 20 del RGPD. Un archivo adjunto indica fines, destinatarios, plazos, tus derechos y lo que no se incluye.',
   'transfer.hint.spreadsheet':
     'Películas, series, valoraciones, visionados y también episodios y puntuaciones de temporadas (columnas Season/Episode). En Taleshelf usa Tabla y escala 100.',
   'transfer.hint.letterboxd':
@@ -169,7 +171,7 @@ const es: Messages = {
   'transfer.description.social': 'Amistades, seguidos, recomendaciones, publicaciones y reacciones',
   'transfer.description.planning': 'Sesiones, notas de series, cápsulas y calendario',
   'transfer.description.profile':
-    'Imágenes del perfil, privacidad, notificaciones y transferencias',
+    'Perfil, correo, imágenes, privacidad, notificaciones, registro de la cuenta, conexiones, accesos de desarrollador, verificación y restricciones',
   'transfer.description.support': 'Tus tickets, respuestas y sugerencias',
 };
 
@@ -189,7 +191,7 @@ const it: Messages = {
   'transfer.format.simkl': 'Simkl (CSV)',
   'transfer.format.goodreads': 'Goodreads, The StoryGraph e Hardcover (CSV)',
   'transfer.hint.archive':
-    'Lo ZIP contiene i dati scelti. Film e serie, cronologia degli episodi inclusa, si ripristinano con la fonte «Archivio Taleshelf»; libri, dati social e impostazioni restano archiviati.',
+    'Lo ZIP contiene i dati scelti. Film, serie con la cronologia degli episodi, liste, libri, pianificazione e impostazioni si ripristinano con la fonte «Archivio Taleshelf»; il resto rimane archiviato. Con tutte le sezioni è una copia dei tuoi dati ai sensi degli artt. 15 e 20 GDPR. Un file allegato indica finalità, destinatari, conservazione, i tuoi diritti e ciò che non è incluso.',
   'transfer.hint.spreadsheet':
     'Film, serie, valutazioni, visioni e inoltre episodi e voti delle stagioni (colonne Season/Episode). In Taleshelf usa Tabella e scala 100.',
   'transfer.hint.letterboxd':
@@ -212,7 +214,8 @@ const it: Messages = {
   'transfer.description.lists': 'Liste di film e serie, preferiti e viste salvate',
   'transfer.description.social': 'Amici, seguiti, consigli, post e reazioni',
   'transfer.description.planning': 'Watch party, note sulle serie, capsule e calendario',
-  'transfer.description.profile': 'Immagini profilo, privacy, notifiche e trasferimenti',
+  'transfer.description.profile':
+    'Profilo, indirizzo e-mail, immagini, privacy, notifiche, registro dell’account, collegamenti, accessi per sviluppatori, verifica e restrizioni',
   'transfer.description.support': 'I tuoi ticket, risposte e suggerimenti',
 };
 

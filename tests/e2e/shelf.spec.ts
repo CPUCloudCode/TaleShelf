@@ -115,6 +115,17 @@ test(
       expect(titles(await boardsFor(visitor))).toEqual([order]);
       await page.screenshot({ path: 'test-results/shelf-own.png', fullPage: true });
 
+      // The cover takes a title off the shelf, the name below it leads to its page.
+      const label = board.getByRole('link', { name: first.title });
+      await label.hover();
+      await expect(label).toHaveCSS('cursor', 'pointer');
+      const target = await label.getAttribute('href');
+      await label.click();
+      await expect(page).toHaveURL(new URL(target!, page.url()).href);
+      await expect(page.getByRole('heading', { level: 1, name: first.title })).toBeVisible();
+      await page.goBack();
+      await expect(label).toBeVisible();
+
       // The server keeps to four, to the right kind and to one place per title.
       const ids = films.map(({ id }) => ({ id }));
       expect((await put('MOVIE', ids)).status()).toBe(400);
