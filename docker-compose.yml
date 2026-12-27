@@ -218,6 +218,8 @@ services:
     environment:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:4180}
       SUPPORT_ORIGIN: ${SUPPORT_ORIGIN:-http://localhost:4185}
+      # Link previews of invitations, films, series and books are read inside the network.
+      API_INTERNAL_URL: http://api:4000
     restart: unless-stopped
     init: true
     cap_drop: [ALL]

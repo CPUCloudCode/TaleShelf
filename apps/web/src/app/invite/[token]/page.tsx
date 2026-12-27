@@ -1,10 +1,13 @@
 import { InvitePage } from '../../../components/parties/invite';
-import { pageTitle } from '../../../i18n/server';
+import { invitePageMetadata } from '../../../lib/link-preview-server';
 
 type Props = { params: Promise<{ token: string }> };
-export async function generateMetadata() {
+export async function generateMetadata({ params }: Props) {
   // The link is a key: keep it out of search engines and referrers.
-  return { ...(await pageTitle('invite.pageTitle')), robots: { index: false, follow: false } };
+  return {
+    ...(await invitePageMetadata((await params).token)),
+    robots: { index: false, follow: false },
+  };
 }
 export default async function Page({ params }: Props) {
   return <InvitePage token={(await params).token} />;
