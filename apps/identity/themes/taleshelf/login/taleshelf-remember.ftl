@@ -1,6 +1,7 @@
 <#--
-  "Stay signed in?" after a sign-in through Google, Hardcover or Trakt, which never pass the form
-  with the checkbox. Shown by the authenticator taleshelf-remember-login (apps/identity/providers).
+  "Stay signed in?" after a sign-in with a passkey or through Google, Hardcover or Trakt, which do
+  not send the checkbox of the form. Shown by the authenticators taleshelf-remember-passkey and
+  taleshelf-remember-login (apps/identity/providers).
 -->
 <#import "template.ftl" as layout>
 <@layout.registrationLayout; section>

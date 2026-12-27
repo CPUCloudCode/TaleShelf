@@ -358,6 +358,34 @@ test('passkeys: named on the page, edge cases stay on the page, renamed in the a
       { headers: { Origin: origin, 'x-csrf-token': csrf }, data: { label: 'X' } },
     );
     expect(foreign.status()).toBe(404);
+
+    // Signing in with the passkey sends no checkbox, so the page asks afterwards.
+    const lasts = async () =>
+      (await me.context.cookies(origin)).find((cookie) => /taleshelf_session$/.test(cookie.name))
+        ?.expires;
+    const signIn = async (answer: string) => {
+      await me.context.clearCookies();
+      await page.goto('/api/auth/login?returnTo=/settings');
+      const question = page.getByRole('heading', { name: 'Angemeldet bleiben?' });
+      // The browser may offer the passkey by itself as soon as the form opens.
+      await page
+        .locator('#authenticateWebAuthnButton')
+        .click({ timeout: 3000 })
+        .catch(() => undefined);
+      await expect(question).toBeVisible();
+      expect(await lasts()).toBeUndefined();
+      await page.screenshot({ path: 'test-results/security-passkey-remember.png' });
+      // A reload asks again instead of starting over.
+      await page.reload();
+      await page.getByRole('button', { name: answer }).click();
+      await expect(page).toHaveURL(origin + '/settings');
+    };
+    await signIn('Nein, nur für jetzt');
+    expect(await lasts()).toBe(-1);
+    await signIn('Ja, angemeldet bleiben');
+    const days = ((await lasts())! - Date.now() / 1000) / 86400;
+    expect(days).toBeGreaterThan(25);
+    expect(days).toBeLessThan(91);
     expect(dialogs).toEqual([]);
     expect(errors).toEqual([]);
   } finally {

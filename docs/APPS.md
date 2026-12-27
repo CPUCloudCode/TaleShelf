@@ -170,6 +170,6 @@ The direct .exe is **unsigned** for now. SmartScreen shows a notice on startup; 
 
 - Capacitor 9 (released in December 2026): requires Node 24, AGP 9.4/Gradle 9.8, minSdk 26, compile/targetSdk 37, Xcode 27 and iOS 16. `SystemBars.insetsHandling` also defaults to `native` now; Taleshelf sets `css` explicitly. Migrate with `npx cap migrate` once Node 24 runs locally and in CI, before the iOS launch at the latest. targetSdk 36 is sufficient for Google Play until the next increase (August 2027).
 - Committed iOS project, TestFlight and signing (after the Apple account); macOS notarization.
-- Push notifications (separate plan: new channel per notification type, FCM/APNs, worker).
+- Push notifications: planned in steps, without a Firebase project of our own if the trial succeeds ([Roadmap, phase 5](ROADMAP.md#phase-5--extensions)).
 - App links/universal links (`assetlinks.json`, `apple-app-site-association`) once links from e-mails should open directly in the app.
 - MSIX pipeline for the Microsoft Store; Flathub.
