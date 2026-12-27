@@ -9,6 +9,7 @@ export * from './refs.js';
 export * from './book-sources.js';
 export * from './watch-tools.js';
 export * from './transfers.js';
+export * from './media-lists.js';
 export * from './sync.js';
 export * from './streaming.js';
 export * from './account.js';

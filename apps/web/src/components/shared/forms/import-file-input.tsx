@@ -4,20 +4,31 @@ import { FileCheck2, Upload, X } from 'lucide-react';
 import { Button } from '@taleshelf/ui';
 import { useI18n } from '../../../i18n';
 
+/** What one import source accepts, with its own words for the drop zone and for a wrong file. */
+export interface ImportFileFormat {
+  extensions: string[];
+  dropHint: string;
+  invalid: string;
+  /** Files read in the browser can be larger than an upload. */
+  maxBytes?: number;
+}
+const UPLOAD_BYTES = 10 * 1024 * 1024;
+
 export function ImportFileInput({
   file,
   disabled,
   onChange,
   hint,
-  csvOnly = false,
+  format,
 }: {
   file: File | null;
   disabled: boolean;
   onChange: (file: File | null) => void;
   hint?: string;
-  csvOnly?: boolean;
+  format?: ImportFileFormat;
 }) {
   const { t, locale } = useI18n();
+  const extensions = format?.extensions ?? ['.zip', '.csv', '.xlsx', '.json', '.xml', '.gz'];
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -30,12 +41,12 @@ export function ImportFileInput({
       setError(t('transfer.oneFile'));
       return;
     }
-    if (!(csvOnly ? /\.csv$/i : /\.(zip|csv|xlsx|json)$/i).test(selected.name)) {
-      setError(t(csvOnly ? 'transfer.goodreads.invalidFile' : 'transfer.invalidFile'));
+    if (!extensions.some((extension) => selected.name.toLowerCase().endsWith(extension))) {
+      setError(format?.invalid ?? t('transfer.invalidFile'));
       return;
     }
-    if (selected.size > 10 * 1024 * 1024) {
-      setError(t('transfer.tooLarge'));
+    if (selected.size > (format?.maxBytes ?? UPLOAD_BYTES)) {
+      setError(t(format?.maxBytes ? 'transfer.lists.size' : 'transfer.tooLarge'));
       return;
     }
     if (!selected.size) {
@@ -71,7 +82,7 @@ export function ImportFileInput({
         className="transfer-file-native"
         hidden
         type="file"
-        accept={csvOnly ? '.csv' : '.zip,.csv,.xlsx,.json'}
+        accept={extensions.join(',')}
         aria-label={t('transfer.file')}
         aria-describedby={hint ? id + '-hint' : undefined}
         tabIndex={-1}
@@ -131,9 +142,7 @@ export function ImportFileInput({
               <Upload size={23} aria-hidden="true" />
             </span>
             <strong>{t(dragging ? 'transfer.dropActive' : 'transfer.dropTitle')}</strong>
-            <span className="muted small">
-              {t(csvOnly ? 'transfer.goodreads.dropHint' : 'transfer.dropHint')}
-            </span>
+            <span className="muted small">{format?.dropHint ?? t('transfer.dropHint')}</span>
           </>
         )}
         <Button variant="secondary" disabled={disabled} onClick={() => input.current?.click()}>

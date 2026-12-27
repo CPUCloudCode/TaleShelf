@@ -6,6 +6,7 @@ import { transferArchiveMessages } from './transfer-archive';
 import { transferSourceMessages } from './transfer-sources';
 import { transferReviewMessages } from './transfer-review';
 import { transferGoodreadsMessages } from './transfer-goodreads';
+import { transferListMessages } from './transfer-lists';
 const de = {
   ...transferExportMessages.de,
   ...transferUploadMessages.de,
@@ -15,6 +16,7 @@ const de = {
   ...transferSourceMessages.de,
   ...transferReviewMessages.de,
   ...transferGoodreadsMessages.de,
+  ...transferListMessages.de,
   'transfer.title': 'Import & Export',
   'transfer.lead':
     'Bring deine Film-, Serien- und Buchgeschichte mit. Nichts wird übernommen, bevor du die Vorschau geprüft und bestätigt hast; jeder Import lässt sich 7 Tage lang zurücknehmen.',
@@ -75,6 +77,7 @@ const en: Messages = {
   ...transferSourceMessages.en,
   ...transferReviewMessages.en,
   ...transferGoodreadsMessages.en,
+  ...transferListMessages.en,
   'transfer.title': 'Import & export',
   'transfer.lead':
     'Bring your film, series and book history. Nothing is added before you have checked and confirmed the preview; every import can be undone for 7 days.',
@@ -134,6 +137,7 @@ const fr: Messages = {
   ...transferSourceMessages.fr,
   ...transferReviewMessages.fr,
   ...transferGoodreadsMessages.fr,
+  ...transferListMessages.fr,
   'transfer.title': 'Importation et exportation',
   'transfer.lead':
     'Apporte ton historique de films, séries et livres. Rien n’est ajouté avant que tu aies vérifié et confirmé l’aperçu ; chaque import peut être annulé pendant 7 jours.',
@@ -193,6 +197,7 @@ const es: Messages = {
   ...transferSourceMessages.es,
   ...transferReviewMessages.es,
   ...transferGoodreadsMessages.es,
+  ...transferListMessages.es,
   'transfer.title': 'Importar y exportar',
   'transfer.lead':
     'Trae tu historial de películas, series y libros. No se añade nada antes de que revises y confirmes la vista previa; cada importación se puede deshacer durante 7 días.',
@@ -251,6 +256,7 @@ const it: Messages = {
   ...transferSourceMessages.it,
   ...transferReviewMessages.it,
   ...transferGoodreadsMessages.it,
+  ...transferListMessages.it,
   'transfer.title': 'Importa ed esporta',
   'transfer.lead':
     'Porta con te la tua storia di film, serie e libri. Nulla viene aggiunto prima che tu abbia controllato e confermato l’anteprima; ogni importazione si può annullare per 7 giorni.',

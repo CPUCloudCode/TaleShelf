@@ -44,7 +44,7 @@ export async function applyGoodreadsBook(
   const key = { userId_workId: { userId, workId } };
   const work = await tx.bookWork.findUnique({ where: { id: workId }, select: { id: true } });
   if (!work) return { changes: null, message: 'Das zugeordnete Buch ist nicht mehr im Katalog.' };
-  let visibility = options.visibility;
+  let visibility = payload.private ? 'PRIVATE' : options.visibility;
   if (visibility !== 'PRIVATE') {
     try {
       await assertCanPublish(tx, userId);
@@ -70,7 +70,7 @@ export async function applyGoodreadsBook(
     before?.editionId ??
     edition?.id ??
     null;
-  const startedAt = before?.startedAt ?? null;
+  const startedAt = before?.startedAt ?? date(payload.startedAt ?? null);
   const incomingDate = date(payload.completedAt);
   let completedAt =
     status === 'COMPLETED'

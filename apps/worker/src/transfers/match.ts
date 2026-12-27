@@ -88,7 +88,7 @@ export function confidentMatch(row: ImportPayload, titles: ProviderTitle[]): Pro
 export class ImportMatcher {
   constructor(
     private db: PrismaClient,
-    private redis: Redis,
+    readonly redis: Redis,
     readonly provider: TmdbProvider,
     readonly language: string,
     private region: string,

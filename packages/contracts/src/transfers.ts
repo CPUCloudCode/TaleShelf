@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import type { TraktRunInfo, TraktSettings, TraktSyncSummary } from './sync.js';
 import type { BookSearchItem, readingStatus } from './books.js';
+import {
+  mediaListContents,
+  type FuzzyDay,
+  type MediaListEntry,
+  type MediaListSource,
+} from './media-lists.js';
 
 export const exportSections = [
   'movies',
@@ -46,7 +52,8 @@ export type ExportOptions = z.output<typeof exportOptions>;
 
 /**
  * Import sources: Letterboxd ZIP/CSV, own spreadsheets, Trakt JSON exports, Taleshelf archives and
- * the Netflix viewing history (CSV with title and date).
+ * the Netflix viewing history (CSV with title and date) and the anime or manga lists of AniList and
+ * MyAnimeList.
  */
 export const transferSources = [
   'letterboxd',
@@ -54,6 +61,8 @@ export const transferSources = [
   'spreadsheet',
   'trakt',
   'goodreads',
+  'anilist',
+  'myanimelist',
   'taleshelf',
 ] as const;
 export type TransferSource = (typeof transferSources)[number];
@@ -61,6 +70,8 @@ export const transferMergePolicy = z.enum(['KEEP', 'OVERWRITE']);
 export const transferOptions = z
   .object({
     source: z.enum(transferSources).default('letterboxd'),
+    /** AniList and MyAnimeList: anime (films and shows) or manga (books). */
+    content: z.enum(mediaListContents).optional(),
     ratingScale: z.enum(['5', '10', '100']).default('10'),
     defaultStatus: z.enum(['COMPLETED', 'PLANNING']).default('COMPLETED'),
     visibility: z.enum(['PRIVATE', 'FOLLOWERS', 'PUBLIC']).default('PRIVATE'),
@@ -101,6 +112,11 @@ export const transferOptions = z
   })
   .strict();
 export type TransferOptions = z.infer<typeof transferOptions>;
+/** Book imports run in the API next to the book catalogue, all others in the worker. */
+export const isBookTransfer = (options: {
+  source?: string | null;
+  content?: string | null;
+}): boolean => options.source === 'goodreads' || options.content === 'manga';
 export const transferStates = [
   'QUEUED',
   'MATCHING',
@@ -121,6 +137,11 @@ export interface ImportCandidate {
   type?: 'MOVIE' | 'TV';
 }
 export interface ImportWatch {
+  /**
+   * Undated films only: inserted until the film has this many viewings, so rewatches count even
+   * without a day. Defaults to one.
+   */
+  count?: number;
   /** Calendar day (YYYY-MM-DD) of the viewing; null for an undated catch-up viewing. */
   date: string | null;
   /** Exact viewing time (ISO 8601, UTC) when the source knows it; otherwise noon UTC. */
@@ -153,6 +174,30 @@ export interface ImportEpisodeRating {
   number: number;
   /** 1–100 */
   rating: number;
+}
+/** The regular episodes of one rewatch, as ranges of a season. */
+export interface ImportRewatch {
+  season: number;
+  from: number;
+  to: number;
+}
+/** Source episodes of a list entry and the TMDB episodes they stand for, e.g. "1-12" → "13-24". */
+export type EpisodeRanges = Record<string, string>;
+/** One AniList or MyAnimeList entry: usually one season of the show the row stands for. */
+export interface AnimePart {
+  id: number;
+  status: MediaListEntry['status'];
+  progress: number;
+  total?: number;
+  score?: number;
+  repeat?: number;
+  notes?: string;
+  started?: FuzzyDay;
+  finished?: FuzzyDay;
+  /** Where its episodes are at TMDB; several seasons can be alternatives for the same episodes. */
+  seasons: { season: number; ranges: EpisodeRanges }[];
+  /** Without a mapping: the release year, to find the season of the chosen show. */
+  year?: number;
 }
 export interface ImportPayload {
   title: string;
@@ -192,6 +237,25 @@ export interface ImportPayload {
   skipLogged?: boolean;
   /** Set while matching: viewings left out because they are already logged. */
   alreadyLogged?: number;
+  /**
+   * AniList and MyAnimeList: the list entries behind this title. Turned into episodes, ratings and
+   * status once the episodes TMDB knows are loaded.
+   */
+  anime?: {
+    source: MediaListSource;
+    /** The first entry of the row at the source; names it when TMDB has removed the mapped title. */
+    id?: number;
+    /** The show the seasons of the parts refer to; another choice makes them unusable. */
+    tmdbId?: string;
+    parts: AnimePart[];
+  };
+  /** TV only: completed rewatches, first to last. */
+  rewatches?: ImportRewatch[][];
+  /** TV only: first and last day of watching the show. */
+  startedAt?: string;
+  completedAt?: string;
+  /** Hidden at the source: entry and lists stay private whatever visibility was chosen. */
+  private?: boolean;
   /** Set while matching: source lines whose episode TMDB does not know. */
   unmatchedEpisodes?: string[];
   /**
@@ -233,6 +297,8 @@ export interface DataTransfer {
   mergePolicy: TransferOptions['mergePolicy'];
   /** Import source; null for exports. */
   source: TransferOptions['source'] | null;
+  /** AniList and MyAnimeList: which list this is. */
+  content: TransferOptions['content'] | null;
   summary: TransferSummary;
   error: string | null;
   createdAt: string;
@@ -248,7 +314,7 @@ export interface ImportPreviewRow {
   existingEntry?: { status: ImportPayload['status'] | null; rating: number | null } | null;
 }
 
-/** Goodreads rows refer to book works and editions, independent of TMDB media. */
+/** Goodreads and manga rows refer to book works and editions, independent of TMDB media. */
 export interface BookImportPayload {
   title: string;
   author: string;
@@ -267,6 +333,11 @@ export interface BookImportPayload {
   shelves: string[];
   workId?: string;
   editionId?: string | null;
+  /** A manga series; it is matched to its first volume, as the catalogue lists single volumes. */
+  manga?: { titles: string[]; authors: string[]; country: string | null };
+  /** Hidden at the source: entry and lists stay private whatever visibility was chosen. */
+  private?: boolean;
+  startedAt?: string | null;
   choice?: { candidate: BookImportCandidate } | { isbn: string } | { workId: string };
 }
 export type BookImportCandidate = Pick<

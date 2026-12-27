@@ -73,10 +73,10 @@ function Board({
               >
                 <ShelfObject kind={board.kind} title={item.title} />
               </button>
-              <span className="shelf-label" aria-hidden="true">
+              <Link className="shelf-label" href={title.href}>
                 <strong>{title.name}</strong>
                 {title.sub && <small>{title.sub}</small>}
-              </span>
+              </Link>
             </li>
           );
         })}

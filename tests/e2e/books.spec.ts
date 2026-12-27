@@ -438,7 +438,7 @@ test(
       );
       await page.getByText('Import zurücknehmen', { exact: true }).click();
       await page.getByRole('button', { name: 'Rücknahme bestätigen', exact: true }).click();
-      await expect(page.getByText('Zurückgenommen', { exact: true })).toBeVisible({
+      await expect(page.locator('.transfer-state')).toHaveText('Zurückgenommen', {
         timeout: 60000,
       });
       expect((await api.get(path + '/library')).status()).toBe(404);
