@@ -19,6 +19,7 @@ import { scoreTone } from '../../../lib/format';
 import { useScore } from '../../../lib/score';
 import { useI18n, type MessageKey } from '../../../i18n';
 import { Avatar } from '../../shared/media/media';
+import { UserName } from '../../profile/verified-badge';
 import { useSession } from '../../shell/providers';
 import { ReportDialog } from '../../support/report-dialog';
 import { ScoreInput } from '../../library/editor/list-editor';
@@ -267,7 +268,9 @@ function ReviewItem({ review, set }: { review: PersonReview; set: PersonCriteria
         <Link href={'/u/' + review.author.username} className="pr-author">
           <Avatar name={review.author.displayName} src={review.author.avatarUrl} size="sm" />
           <span>
-            <strong>{review.author.displayName}</strong>
+            <strong>
+              <UserName user={review.author} />
+            </strong>
             <span className="muted small">
               @{review.author.username} · {f.date(review.updatedAt.slice(0, 10))}
               {edited ? ' · ' + t('pr.edited') : ''}

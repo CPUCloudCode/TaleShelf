@@ -8,6 +8,7 @@ import { api } from '@taleshelf/ui/api';
 import { useScore } from '../../lib/score';
 import { useI18n, type MessageKey } from '../../i18n';
 import { useSession } from '../shell/providers';
+import { ShelfCompare } from '../shelf/shelf-compare';
 import { Avatar, PosterImage } from '../shared/media/media';
 import { ErrorState, LoginPrompt } from '../shared/feedback/states';
 import { ProfileDuel } from './versus';
@@ -85,6 +86,7 @@ export function CompareTab({ profile }: { profile: PublicProfile }) {
   return (
     <>
       <ProfileDuel profile={profile} match={taste.data?.match ?? null} />
+      <ShelfCompare profile={profile} />
       {profile.access.library && <TasteCompare profile={profile} />}
     </>
   );

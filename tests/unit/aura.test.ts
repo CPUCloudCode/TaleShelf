@@ -46,6 +46,8 @@ describe('Aura', () => {
   it('reads database numbers safely and never goes negative', () => {
     expect(auraBreakdown({ posts: '4', comments: -3, upvotes: null }).points).toBe(40);
     expect(auraBreakdown({}).points).toBe(0);
+    expect(auraBreakdown({ publishedLists: 2 }).points).toBe(40);
+    expect(auraBreakdown({ publishedLists: 500 }).points).toBe(2000);
   });
 
   it('maps points to levels with the next threshold', () => {

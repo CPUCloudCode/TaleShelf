@@ -626,6 +626,8 @@ export interface UserRef {
   displayName: string;
   avatarUrl: string | null;
   accent: UserAccent;
+  /** Set for confirmed profiles (`/verification`); names in posts and lists carry the mark. */
+  verified?: boolean;
 }
 export interface PublicProfile extends UserRef {
   access: Record<PrivacySection, boolean>;
@@ -1765,6 +1767,7 @@ export const auraSources = {
   lists: { group: 'create', points: 5, cap: 50 },
   contributions: { group: 'create', points: 10, cap: 250 },
   routes: { group: 'create', points: 25, cap: 100 },
+  publishedLists: { group: 'create', points: 20, cap: 100 },
   reviewLikes: { group: 'resonance', points: 5, cap: null },
   upvotes: { group: 'resonance', points: 3, cap: null },
   commentVotes: { group: 'resonance', points: 2, cap: null },

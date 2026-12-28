@@ -445,7 +445,7 @@ button.tabbar-link[aria-expanded='true'] {
   padding: 0;
   list-style: none;
 }
-.site-menu-body a {
+.site-menu-body a:where(:not(.button)) {
   color: var(--text);
 }
 .site-menu-tiles {

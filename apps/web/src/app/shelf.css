@@ -807,3 +807,106 @@ a.shelf-label strong {
     transition: none;
   }
 }
+
+/* ── Earlier titles ── */
+.shelf-history {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelf-history li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.shelf-history li:first-child {
+  border-top: 0;
+}
+.shelf-history-cover :is(img, .poster-fallback, .book-cover-fallback) {
+  display: flex;
+  width: 44px;
+  height: 66px;
+  overflow: hidden;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.shelf-history div > a {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.shelf-history small {
+  display: block;
+  color: var(--text-3);
+}
+.shelf-history p {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* ── Two shelves in the duel ── */
+.shelf-vs {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+.shelf-vs .panel-head {
+  margin-bottom: 0;
+}
+.shelf-vs h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.shelf-vs-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 32px;
+}
+.shelf-vs-row h4 {
+  margin: 0 0 6px;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shelf-vs-row ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelf-vs-row a {
+  display: block;
+  border-radius: 6px;
+}
+.shelf-vs-row :is(img, .poster-fallback, .book-cover-fallback) {
+  display: flex;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.shelf-vs-row .is-shared a {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .shelf-vs-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shelf-intro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -123,6 +123,7 @@ export class BookDuplicateMerge {
         WHERE "workId" = ${sourceId}::uuid AND NOT EXISTS (
           SELECT 1 FROM "ShelfItem" other
           WHERE other."userId" = s."userId" AND other."workId" = ${targetId}::uuid)`;
+      await tx.shelfHistory.updateMany({ where: { workId: sourceId }, data: { workId: targetId } });
       // Open proposals name their titles in JSON; doubles drop out when they are published.
       await tx.$executeRaw`UPDATE "PublicListProposal"
         SET items = replace(items::text, ${sourceId}::text, ${targetId}::text)::jsonb

@@ -35,6 +35,7 @@ import { useScore } from '../../lib/score';
 import { useI18n, type MessageKey } from '../../i18n';
 import { useSession } from '../shell/providers';
 import { Avatar } from '../shared/media/media';
+import { UserName } from '../profile/verified-badge';
 import { VisibilityBadge } from '../shared/media/visibility-badge';
 import { ProfileShell } from '../profile/profile';
 import { EmptyState, ErrorState } from '../shared/feedback/states';
@@ -582,7 +583,9 @@ export function ReviewCard({
         <Link href={'/u/' + review.author.username} className="review-author">
           <Avatar name={review.author.displayName} src={review.author.avatarUrl} />
           <span>
-            <strong>{review.author.displayName}</strong>
+            <strong>
+              <UserName user={review.author} />
+            </strong>
             <span>@{review.author.username}</span>
           </span>
         </Link>
@@ -1113,7 +1116,9 @@ function CommentCard({
           <header className="review-card-head">
             <Link href={'/u/' + value.author.username} className="review-author">
               <Avatar name={value.author.displayName} src={value.author.avatarUrl} />
-              <strong>{value.author.displayName}</strong>
+              <strong>
+                <UserName user={value.author} />
+              </strong>
             </Link>
             <time dateTime={value.createdAt}>{f.dateTime(value.createdAt)}</time>
             {value.spoilerUntil && <SpoilerMarkChip mark={value.spoilerUntil} />}

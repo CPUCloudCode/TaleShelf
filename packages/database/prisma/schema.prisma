@@ -177,6 +177,7 @@ model User {
   seasonRatings SeasonRating[]
   personRatings PersonRating[]
   shelfItems ShelfItem[]
+  shelfHistory ShelfHistory[]
   hostedParties WatchParty[]
   partyInvites WatchPartyGuest[]
   partyOptionsAdded WatchPartyOption[] @relation("partyOptionsAdded")
@@ -490,6 +491,7 @@ model BookWork {
   listItems BookListItem[]
   publicListItems PublicListItem[]
   shelfItems ShelfItem[]
+  shelfHistory ShelfHistory[]
   adaptations MediaBookSource[]
   communityReferences CommunityReference[]
   mergedWorks BookWorkRedirect[]
@@ -1266,6 +1268,7 @@ model Media {
   listItems CustomListItem[]
   publicListItems PublicListItem[]
   shelfItems ShelfItem[]
+  shelfHistory ShelfHistory[]
   tmdbSyncItems TmdbSyncItem[]
   traktSyncItems TraktSyncItem[]
   translations MediaTranslation[]
@@ -1896,6 +1899,24 @@ model ShelfItem {
   @@unique([userId, board, place])
   @@unique([userId, mediaId])
   @@unique([userId, workId])
+  @@index([mediaId])
+  @@index([workId])
+}
+/// Titles that left the shelf after at least a day, for their owner only (see `leavingShelf`).
+model ShelfHistory {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  /// MOVIE, TV or BOOK.
+  board String @db.VarChar(8)
+  mediaId String? @db.Uuid
+  workId String? @db.Uuid
+  note String @default("") @db.VarChar(300)
+  since DateTime @db.Timestamptz(3)
+  until DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media Media? @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  work BookWork? @relation(fields: [workId], references: [id], onDelete: Cascade)
+  @@index([userId, until(sort: Desc), id])
   @@index([mediaId])
   @@index([workId])
 }

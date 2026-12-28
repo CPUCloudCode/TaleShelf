@@ -47,6 +47,7 @@ import { useI18n, type MessageKey } from '../../i18n';
 import { useSession } from '../shell/providers';
 import { ChannelAvatar } from './channel-avatar';
 import { Avatar } from '../shared/media/media';
+import { UserName } from '../profile/verified-badge';
 import { Markdown } from '../shared/media/markdown';
 import { useToast } from '../shared/feedback/toast';
 import { EpisodeMarkPicker, SpoilerGateNotice, SpoilerMarkChip } from '../reviews/spoiler-gate';
@@ -161,7 +162,9 @@ export function UserLink({ user }: { user: ForumPost['author'] }) {
   return (
     <Link href={'/u/' + user.username} className="forum-user">
       <Avatar name={user.displayName} src={user.avatarUrl} size="xs" />
-      <span>{user.displayName}</span>
+      <span>
+        <UserName user={user} />
+      </span>
     </Link>
   );
 }

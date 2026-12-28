@@ -105,6 +105,77 @@ test('the menu tab leads to every area on phones, for guests and members', async
   }
 });
 
+test('the menu follows a finger that pulls it down from anywhere at its top', async ({
+  browser,
+}) => {
+  const guest = await phone(browser);
+  try {
+    const page = await guest.newPage();
+    await page.goto('/');
+    const sheet = page.getByRole('dialog', { name: 'Alle Bereiche' });
+    const open = () =>
+      expect(async () => {
+        await page
+          .locator('.tabbar')
+          .getByRole('button', { name: 'Menü' })
+          .click({ timeout: 2000 });
+        await expect(sheet).toBeVisible({ timeout: 2000 });
+      }).toPass({ timeout: 30000 });
+    const touch = await guest.newCDPSession(page);
+    const move = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      touch.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      });
+    /** Slow enough that only the distance decides. */
+    const pull = async (from: { x: number; y: number }, by: number, release = true) => {
+      await move('touchStart', from.x, from.y);
+      for (let step = 1; step <= 10; step++) {
+        await move('touchMove', from.x, from.y + (by * step) / 10);
+        await page.waitForTimeout(40);
+      }
+      if (release) await move('touchEnd');
+    };
+    const tile = async () => {
+      const box = (await sheet.getByRole('link', { name: 'Serien', exact: true }).boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    await open();
+    await page.waitForTimeout(400);
+    const top = (await sheet.boundingBox())!.y;
+
+    // A short pull moves the sheet with the finger and lets it go back.
+    await pull(await tile(), 80, false);
+    await expect.poll(async () => (await sheet.boundingBox())!.y - top).toBeGreaterThan(60);
+    await move('touchEnd');
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y - top)).toBe(0);
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+
+    // Further down in the menu the same movement scrolls.
+    await sheet.evaluate((element) => element.scrollTo(0, 200));
+    await pull({ x: 195, y: 400 }, 150);
+    await expect(sheet).toBeVisible();
+    await expect.poll(() => sheet.evaluate((element) => element.scrollTop)).toBeLessThan(200);
+
+    // From the top, pulling far enough closes it, without opening the link below the finger.
+    await sheet.evaluate((element) => element.scrollTo(0, 0));
+    await page.waitForTimeout(400);
+    await pull(await tile(), 200);
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+
+    // The handle still works.
+    await open();
+    await page.waitForTimeout(400);
+    const grip = (await sheet.locator('.dialog-handle').boundingBox())!;
+    await pull({ x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }, 160);
+    await expect(sheet).toHaveCount(0);
+  } finally {
+    await guest.close();
+  }
+});
+
 test(
   'official lists are saved, found and suggested on the home page',
   { tag: '@tmdb' },

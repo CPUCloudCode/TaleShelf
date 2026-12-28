@@ -1247,6 +1247,8 @@ test(
       expect((await api.get('/api/calendar/mine?from=2026-01-01&to=2026-06-01')).status()).toBe(
         400,
       );
+      // The whole month fits: at the lower edge of the window, Chromium scrolls while dragging.
+      await host.page.setViewportSize({ width: 1280, height: 1100 });
       await host.page.goto('/calendar');
       const calendar = host.page.locator('.mycal');
       await calendar.scrollIntoViewIfNeeded();

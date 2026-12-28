@@ -39,7 +39,14 @@ test(
       throw new Error('Local fixtures only.');
     const catalog = await (await request.get('/api/catalog?type=MOVIE&list=popular')).json();
     test.skip(!catalog.configured || !catalog.items.length, 'TMDB not configured');
-    const media = catalog.items[0];
+    // Sorting is checked on the first page, which reviews of earlier runs must not fill.
+    let media = catalog.items[0];
+    for (const item of catalog.items) {
+      const known = await (await request.get('/api/reviews?mediaId=' + item.id)).json();
+      if (known.items.length) continue;
+      media = item;
+      break;
+    }
     const token = await request.post(identity + '/realms/master/protocol/openid-connect/token', {
       form: {
         client_id: 'admin-cli',

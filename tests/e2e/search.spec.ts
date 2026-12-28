@@ -191,7 +191,12 @@ test(
     await page.mouse.up();
     await expect(dialog).toBeHidden();
     await expect(page).not.toHaveURL(/country=/);
-    await page.getByRole('button', { name: 'Dunkles Design aktivieren', exact: true }).click();
+    // Without room in the bar, the theme button gives way; the menu always has the choice.
+    await page.getByRole('button', { name: 'Menü', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Dunkel', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('button', { name: 'Weitere Filter', exact: true }).click();
     await page.screenshot({
       path: 'test-results/search-filters-mobile-dark.png',

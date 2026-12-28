@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SHELF_HISTORY_MIN_HOURS,
   SHELF_NOTE_MAX,
   SHELF_PLACES,
   shelfBoardInput,
   shelfBoardKind,
   shelfStyleOf,
   shelfStyles,
+  type ProfileShelf,
+  type ShelfBoardKind,
 } from '../../packages/contracts/src';
+import { leavingShelf } from '../../apps/api/src/shelf/shelf.module';
+import { compareShelves } from '../../apps/web/src/components/shelf/shelf-compare';
 import { shelfMessages } from '../../apps/web/src/i18n/messages/shelf';
 import { shelfTitle } from '../../apps/web/src/components/shelf/shelf-parts';
 
@@ -85,5 +90,54 @@ describe('shelf', () => {
         expect(placeholders(other), key).toEqual(placeholders(text));
         expect(other.split('|').length, key).toBe(text.split('|').length);
       }
+  });
+
+  it('remembers what leaves after a day, not what was only tried out', () => {
+    const now = new Date('2026-12-28T12:00:00Z');
+    const ago = (hours: number) => ({ createdAt: new Date(now.getTime() - hours * 3_600_000) });
+    const [old, edge, fresh, kept] = [ago(500), ago(SHELF_HISTORY_MIN_HOURS), ago(23), ago(900)];
+    const before = new Map([
+      [id(1), old],
+      [id(2), edge],
+      [id(3), fresh],
+      [id(4), kept],
+    ]);
+    expect(leavingShelf(before, [id(4), id(5)], now)).toEqual([old, edge]);
+    expect(leavingShelf(new Map(), [id(1)], now)).toEqual([]);
+  });
+
+  it('compares two shelves board by board', () => {
+    const shelf = (boards: Partial<Record<ShelfBoardKind, number[]>>): ProfileShelf => ({
+      audience: null,
+      boards: Object.entries(boards).map(([kind, titles]) => ({
+        kind: kind as ShelfBoardKind,
+        restricted: [],
+        items: titles.map((n) => ({
+          id: 'place-' + n,
+          title: {
+            kind: 'media',
+            media: {
+              id: id(n),
+              type: 'MOVIE',
+              title: 'Titel ' + n,
+              posterPath: null,
+              releaseDate: null,
+            },
+          },
+          note: '',
+          spoiler: false,
+          noteHidden: false,
+          rating: null,
+        })),
+      })),
+    });
+    const boards = compareShelves(
+      shelf({ MOVIE: [1, 2], TV: [], BOOK: [] }),
+      shelf({ MOVIE: [2, 3], TV: [7] }),
+    );
+    // A board that is empty on both sides is left out.
+    expect(boards.map(({ kind }) => kind)).toEqual(['MOVIE', 'TV']);
+    expect([...boards[0]!.shared]).toEqual([id(2)]);
+    expect(boards[1]).toMatchObject({ mine: [], shared: new Set() });
   });
 });

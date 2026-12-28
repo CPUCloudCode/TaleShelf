@@ -16,6 +16,7 @@ import { communityPercent, scoreTone, statusTone, tmdbImage, year } from '../../
 import { useScore } from '../../lib/score';
 import { useI18n, type MessageKey } from '../../i18n';
 import { Avatar } from '../shared/media/media';
+import { UserName } from '../profile/verified-badge';
 import { CreditCard } from './people/people';
 import { mediaHref } from '../../lib/links';
 
@@ -418,7 +419,7 @@ export function ReviewTeasers({ mediaId, onOpenAll }: { mediaId: string; onOpenA
                       : review.title}
                   </strong>
                   <span>
-                    {review.author.displayName}
+                    <UserName user={review.author} />
                     {review.publishedAt ? ' · ' + f.relative(review.publishedAt) : ''}
                   </span>
                 </span>
