@@ -31,7 +31,7 @@ Use a modern, maintainable, production-oriented stack.
 - Lucide icons
 - TanStack Query for server-state management where appropriate
 - React Hook Form and Zod for forms and validation
-- Framer Motion / Motion for subtle animations
+- CSS for subtle animations
 - Responsive, mobile-first layouts
 - Accessible components and keyboard navigation
 
