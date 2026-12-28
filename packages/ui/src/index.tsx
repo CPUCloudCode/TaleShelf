@@ -61,6 +61,97 @@ function CloseIcon() {
     </svg>
   );
 }
+/** Whether a pull that starts at `target` may move the sheet instead of what is under the finger. */
+function sheetOwnsTouch(sheet: HTMLElement, target: Element) {
+  // The handle has its own gesture; on larger screens it is hidden and the dialog is no sheet.
+  const handle = sheet.querySelector<HTMLElement>('.dialog-handle');
+  if (!handle?.offsetHeight || handle.contains(target)) return false;
+  const focused = document.activeElement;
+  if (
+    focused &&
+    sheet.contains(focused) &&
+    focused.matches('input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable]')
+  )
+    return false;
+  for (let node: Element | null = target; node; node = node.parentElement) {
+    if (node.matches('input[type="range"], textarea, iframe, video')) return false;
+    if (node.scrollTop > 0 || getComputedStyle(node).touchAction === 'none') return false;
+    if (node === sheet) return true;
+  }
+  return false;
+}
+/**
+ * Phones: a sheet scrolled to its top follows a finger that pulls it down, wherever the finger
+ * starts. Once something was typed only the handle closes it, so that no input gets lost.
+ */
+function useSheetPull(
+  sheet: HTMLElement | null,
+  enabled: boolean,
+  onPull: (distance: number) => void,
+  onClose: () => void,
+) {
+  const handlers = React.useRef({ onPull, onClose });
+  React.useEffect(() => {
+    handlers.current = { onPull, onClose };
+  });
+  React.useEffect(() => {
+    if (!sheet || !enabled) return;
+    let start: { x: number; y: number; at: number } | null = null;
+    let pulling = false;
+    let distance = 0;
+    let edited = false;
+    const reset = () => {
+      if (pulling) handlers.current.onPull(0);
+      start = null;
+      pulling = false;
+      distance = 0;
+    };
+    const onStart = (event: TouchEvent) => {
+      if (start) return reset();
+      const touch = event.touches[0];
+      if (edited || event.touches.length !== 1 || !touch) return;
+      if (sheetOwnsTouch(sheet, event.target as Element))
+        start = { x: touch.clientX, y: touch.clientY, at: performance.now() };
+    };
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!start || !touch) return;
+      const down = touch.clientY - start.y;
+      if (!pulling) {
+        const across = Math.abs(touch.clientX - start.x);
+        if (Math.max(Math.abs(down), across) < 4) return;
+        // Scrolling, a swipe through a row, or a movement the browser already uses.
+        if (down <= across || !event.cancelable) return reset();
+        pulling = true;
+      }
+      if (event.cancelable) event.preventDefault();
+      distance = Math.max(0, down);
+      handlers.current.onPull(distance);
+    };
+    const onEnd = (event: TouchEvent) => {
+      if (!start) return;
+      const fast = distance > 40 && distance / (performance.now() - start.at) > 0.6;
+      const close = event.type === 'touchend' && pulling && (distance > 120 || fast);
+      reset();
+      if (close) handlers.current.onClose();
+    };
+    const onInput = () => {
+      edited = true;
+    };
+    sheet.addEventListener('touchstart', onStart, { passive: true });
+    sheet.addEventListener('touchmove', onMove, { passive: false });
+    sheet.addEventListener('touchend', onEnd);
+    sheet.addEventListener('touchcancel', onEnd);
+    sheet.addEventListener('input', onInput);
+    return () => {
+      sheet.removeEventListener('touchstart', onStart);
+      sheet.removeEventListener('touchmove', onMove);
+      sheet.removeEventListener('touchend', onEnd);
+      sheet.removeEventListener('touchcancel', onEnd);
+      sheet.removeEventListener('input', onInput);
+    };
+  }, [sheet, enabled]);
+}
 export function Dialog({
   open,
   onOpenChange,
@@ -86,6 +177,7 @@ export function Dialog({
   closeLabel?: string;
 }) {
   const [drag, setDrag] = React.useState(0);
+  const [sheet, setSheet] = React.useState<HTMLDivElement | null>(null);
   const gesture = React.useRef({ start: 0, at: 0, distance: 0 });
   React.useEffect(() => {
     if (!open) setDrag(0);
@@ -93,11 +185,13 @@ export function Dialog({
   const change = (next: boolean) => {
     if (next || dismissible) onOpenChange(next);
   };
+  useSheetPull(sheet, dismissible, setDrag, () => change(false));
   return (
     <DialogPrimitive.Root open={open} onOpenChange={change}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay" />
         <DialogPrimitive.Content
+          ref={setSheet}
           className={cn('dialog-content', 'dialog-' + size, className, drag > 0 && 'is-dragging')}
           style={{ '--sheet-drag': drag + 'px' } as React.CSSProperties}
         >

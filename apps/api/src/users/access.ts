@@ -27,6 +27,7 @@ export const refSelect = {
   privacy: true,
   bio: true,
   ...imageSelect,
+  verificationRequests: { where: { status: 'APPROVED' }, select: { id: true }, take: 1 },
 } as const;
 export type RefRecord = {
   id: string;
@@ -35,6 +36,8 @@ export type RefRecord = {
   accent: string;
   visibility: 'PRIVATE' | 'FOLLOWERS' | 'PUBLIC';
   images?: ImageRow[];
+  /** The approved verification, if any. */
+  verificationRequests?: { id: string }[];
 };
 /** Versioned same-origin URL so browsers may cache images until they change. */
 /**
@@ -66,6 +69,7 @@ export function toRef(user: RefRecord): UserRef {
     displayName: user.displayName,
     avatarUrl: imageUrl(user.id, user.images, 'AVATAR'),
     accent: accentOf(user.accent),
+    ...(user.verificationRequests?.length ? { verified: true } : {}),
   };
 }
 export function toProfile(

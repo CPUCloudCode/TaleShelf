@@ -127,6 +127,11 @@
   display: inline-flex;
   flex: none;
 }
+/* The mark stays at the last word of a name that wraps. */
+.user-name > .verified-icon {
+  margin-left: 0.3em;
+  vertical-align: -0.14em;
+}
 
 /* Page */
 .verify-page {

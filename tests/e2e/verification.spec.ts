@@ -109,6 +109,30 @@ test('a creator asks for verification, two moderators approve and the profile sh
       animations: 'disabled',
     });
 
+    // Posts and comments carry the mark behind the name, for everyone.
+    const thread = await creator.page.request.post('/api/community/posts', {
+      headers: creator.headers,
+      data: { community: 'general', title: 'E2E Haken ' + creator.username },
+    });
+    expect(thread.ok(), await thread.text()).toBe(true);
+    const { id: threadId } = await thread.json();
+    for (const [who, body] of [
+      [creator, 'Mit Haken'],
+      [first, 'Ohne Haken'],
+    ] as const) {
+      const comment = await who.page.request.post(
+        '/api/community/posts/' + threadId + '/comments',
+        { headers: who.headers, data: { body } },
+      );
+      expect(comment.ok(), await comment.text()).toBe(true);
+    }
+    await second.page.goto('/community/c/general/' + threadId);
+    const names = second.page.locator('.forum-user');
+    const marked = names.filter({ has: second.page.locator('.verified-icon') });
+    await expect(names).toHaveCount(3);
+    await expect(marked).toHaveCount(2);
+    await second.page.screenshot({ path: 'test-results/verified-thread.png' });
+
     // The requester is notified without naming the moderators.
     const notices = await creator.page.request
       .get('/api/me/notifications')
@@ -134,6 +158,9 @@ test('a creator asks for verification, two moderators approve and the profile sh
     await creator.page.goto('/u/' + creator.username);
     await expect(creator.page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(creator.page.locator('.verified-badge')).toHaveCount(0);
+    await second.page.reload();
+    await expect(names).toHaveCount(3);
+    await expect(marked).toHaveCount(0);
   } finally {
     await Promise.all([creator, first, second].map((person) => person.context.close()));
   }

@@ -95,7 +95,7 @@ jobs:
       - run: npm install --global pnpm@9.4.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Rust toolchain
@@ -180,7 +180,7 @@ jobs:
       - run: npm install --global pnpm@9.4.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
           cache-dependency-path: apps/mobile/pnpm-lock.yaml
       - uses: actions/setup-java@v4
@@ -244,7 +244,7 @@ jobs:
       - run: npm install --global pnpm@9.4.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
           cache-dependency-path: apps/mobile/pnpm-lock.yaml
       - run: pnpm --dir apps/mobile install --frozen-lockfile --ignore-workspace

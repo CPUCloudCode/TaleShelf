@@ -43,6 +43,11 @@ const de = {
   'vs.peopleCounts': '{mine} nur bei dir · {theirs} nur bei {name}',
   'vs.discover': 'Entdecke die Lieblinge von {name}',
   'vs.empty': 'Hier gibt es noch nichts – vielleicht der Anfang einer gemeinsamen Watchlist?',
+  'vs.shelves': 'Eure Shelfs',
+  'vs.shelfShared': '{count} Titel steht auf beiden|{count} Titel stehen auf beiden',
+  'vs.shelfNone': 'Kein Titel steht auf beiden',
+  'vs.shelfNothing': 'Hier steht noch nichts.',
+  'vs.shelfOnBoth': '{title}, steht auf beiden Shelfs',
   'vs.privacy':
     'Es zählen nur Bereiche, die {name} für dich freigibt; deine eigenen Werte siehst nur du hier.',
 };
@@ -91,6 +96,11 @@ const en: Messages = {
   'vs.peopleCounts': '{mine} only yours · {theirs} only {name}’s',
   'vs.discover': 'Discover {name}’s favourites',
   'vs.empty': 'Nothing here yet – maybe the start of a shared watchlist?',
+  'vs.shelves': 'Your shelves',
+  'vs.shelfShared': '{count} title stands on both|{count} titles stand on both',
+  'vs.shelfNone': 'No title stands on both',
+  'vs.shelfNothing': 'Nothing here yet.',
+  'vs.shelfOnBoth': '{title}, on both shelves',
   'vs.privacy': 'Only sections {name} shares with you count; only you see your own numbers here.',
 };
 const fr: Messages = {
@@ -138,6 +148,11 @@ const fr: Messages = {
   'vs.peopleCounts': '{mine} seulement chez toi · {theirs} seulement chez {name}',
   'vs.discover': 'Découvre les favoris de {name}',
   'vs.empty': 'Rien ici pour l’instant – le début d’une watchlist commune ?',
+  'vs.shelves': 'Vos étagères',
+  'vs.shelfShared': '{count} titre sur les deux|{count} titres sur les deux',
+  'vs.shelfNone': 'Aucun titre en commun',
+  'vs.shelfNothing': 'Rien ici pour l’instant.',
+  'vs.shelfOnBoth': '{title}, sur les deux étagères',
   'vs.privacy':
     'Seules les sections que {name} partage avec toi comptent ; toi seul·e vois tes propres chiffres ici.',
 };
@@ -185,6 +200,11 @@ const es: Messages = {
   'vs.peopleCounts': '{mine} solo tuyos · {theirs} solo de {name}',
   'vs.discover': 'Descubre los favoritos de {name}',
   'vs.empty': 'Aquí aún no hay nada: ¿el comienzo de una lista compartida?',
+  'vs.shelves': 'Vuestros estantes',
+  'vs.shelfShared': '{count} título está en ambos|{count} títulos están en ambos',
+  'vs.shelfNone': 'Ningún título está en ambos',
+  'vs.shelfNothing': 'Aquí aún no hay nada.',
+  'vs.shelfOnBoth': '{title}, en ambos estantes',
   'vs.privacy':
     'Solo cuentan las secciones que {name} comparte contigo; tus propias cifras aquí solo las ves tú.',
 };
@@ -232,6 +252,11 @@ const it: Messages = {
   'vs.peopleCounts': '{mine} solo tuoi · {theirs} solo di {name}',
   'vs.discover': 'Scopri i preferiti di {name}',
   'vs.empty': 'Ancora niente qui: forse l’inizio di una watchlist comune?',
+  'vs.shelves': 'I vostri scaffali',
+  'vs.shelfShared': '{count} titolo è su entrambi|{count} titoli sono su entrambi',
+  'vs.shelfNone': 'Nessun titolo è su entrambi',
+  'vs.shelfNothing': 'Qui non c’è ancora nulla.',
+  'vs.shelfOnBoth': '{title}, su entrambi gli scaffali',
   'vs.privacy':
     'Contano solo le sezioni che {name} condivide con te; i tuoi numeri qui li vedi solo tu.',
 };

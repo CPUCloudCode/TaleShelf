@@ -105,6 +105,26 @@ BEGIN
     EXCEPTION WHEN check_violation THEN NULL;
     END;
   END LOOP;
+  -- Aura: an own published list counts once, as a list and not again as the post of its thread;
+  -- work on an official list counts for whoever did it, open proposals and removed lists do not.
+  ASSERT (SELECT "publishedLists" FROM "UserAuraSignal" WHERE "userId" = owner_id) = 1, 'Own published list not counted';
+  ASSERT (SELECT "publishedLists" FROM "UserAuraSignal" WHERE "userId" = peer_id) = 0, 'Open proposal counted';
+  INSERT INTO "CommunityPost" (id,"communityId","authorId",title)
+    SELECT open_id,c.id,owner_id,'List SQL thread' FROM "Community" c WHERE c.slug = 'public_lists';
+  ASSERT (SELECT posts FROM "UserAuraSignal" WHERE "userId" = owner_id) = 1, 'Post not counted';
+  UPDATE "PublicList" SET "postId" = open_id WHERE id = list_id;
+  ASSERT (SELECT posts FROM "UserAuraSignal" WHERE "userId" = owner_id) = 0, 'Thread of a list counted as a post';
+  INSERT INTO "PublicListProposal" (id,"listId",kind,"authorId",language,texts,items,status) VALUES
+    (gen_random_uuid(),official_id,'OFFICIAL',peer_id,'en',pg_temp.wording('First change'),items,'APPROVED'),
+    (gen_random_uuid(),official_id,'OFFICIAL',peer_id,'en',pg_temp.wording('Second change'),items,'APPROVED');
+  ASSERT (SELECT "publishedLists" FROM "UserAuraSignal" WHERE "userId" = peer_id) = 1, 'Official list not counted once';
+  UPDATE "PublicList" SET status = 'ARCHIVED' WHERE id IN (list_id, official_id);
+  ASSERT NOT EXISTS (SELECT FROM "UserAuraSignal" WHERE "userId" IN (owner_id, peer_id) AND "publishedLists" > 0),
+    'Removed list counted';
+  UPDATE "PublicList" SET status = 'PUBLISHED' WHERE id IN (list_id, official_id);
+  UPDATE "PublicList" SET "postId" = NULL WHERE id = list_id;
+  DELETE FROM "CommunityPost" WHERE id = open_id;
+  DELETE FROM "PublicListProposal" WHERE "authorId" = peer_id AND status = 'APPROVED';
   INSERT INTO "DataTransfer" (id,"userId",kind,filename,fingerprint,"expiresAt","updatedAt")
     VALUES (job_id,owner_id,'EXPORT','lists-fixture.zip',job_id::text,now()+interval '1 minute',now());
   INSERT INTO list_fixture VALUES (owner_id,peer_id,media_id,proposed_id,job_id,open_id);

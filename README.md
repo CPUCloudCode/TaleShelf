@@ -167,7 +167,7 @@ Details, data model and decisions: [Architecture](docs/ARCHITECTURE.md).
 
 ## Run it locally
 
-Requirements: Docker Desktop with Linux containers, Node.js 22.12+ and pnpm 9.4.0. If Windows PowerShell blocks npm scripts, use `npm.cmd`.
+Requirements: Docker Desktop with Linux containers, Node.js 24+ and pnpm 9.4.0. If Windows PowerShell blocks npm scripts, use `npm.cmd`.
 
 ```powershell
 pnpm env:init

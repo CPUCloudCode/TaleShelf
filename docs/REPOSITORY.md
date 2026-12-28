@@ -6,7 +6,7 @@
 
 Under **Settings → Rules → Rulesets**, import the template [Protect main](../.github/rulesets/main.json) for the default branch. The rules forbid deletion and force pushes and require a linear history and PRs with passing checks and resolved review discussions. Squash is the only allowed merge method; merge commits and rebase merges are disabled in the repository settings, and working branches are deleted after merging. The bypass list stays empty. For maintenance by a single person, a PR with CI is enough. Once an independent maintainer can review regularly, set up a required approval.
 
-The required check `foundation` from [Taleshelf checks](../.github/workflows/ci.yml) verifies every PR to `main` and every push to `main`. **GitHub Actions** is set as the source of the check.
+The required check `foundation` from [Taleshelf checks](../.github/workflows/ci.yml) verifies every PR to `main` and every push to `main`. It sums up the parallel jobs of the workflow (types, lint and unit tests; images; database; three browser parts) and passes only when all of them passed, so new jobs belong into its `needs` list and never into the ruleset. **GitHub Actions** is set as the source of the check.
 
 ## Running it in public
 

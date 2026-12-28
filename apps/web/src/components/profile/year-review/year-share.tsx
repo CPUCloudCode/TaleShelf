@@ -1,13 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarCheck,
   CalendarClock,
   Clapperboard,
   Copy,
-  Download,
   ExternalLink,
   Flame,
   Image as ImageIcon,
@@ -29,6 +28,7 @@ import { useI18n } from '../../../i18n';
 import { intlLocales } from '../../../i18n/core';
 import { useSession } from '../../shell/providers';
 import { Avatar, PosterImage } from '../../shared/media/media';
+import { ShareImage, ellipsis } from '../../shared/media/share-image';
 import { EmptyState, ErrorState } from '../../shared/feedback/states';
 import { useToast } from '../../shared/feedback/toast';
 import { mediaHref } from '../../../lib/links';
@@ -60,16 +60,9 @@ type CardText = {
 const W = 1080;
 const H = 1350;
 
-function ellipsis(ctx: CanvasRenderingContext2D, text: string, width: number) {
-  if (ctx.measureText(text).width <= width) return text;
-  let value = text;
-  while (value.length > 1 && ctx.measureText(value + '…').width > width) value = value.slice(0, -1);
-  return value.trimEnd() + '…';
-}
-
 /**
- * Portrait share card (1080×1350) in the profile accent. Text only on purpose: posters come
- * from another origin and would taint the canvas, and the card should stay readable anywhere.
+ * Portrait share card (1080×1350) in the profile accent. Text only on purpose, so that it stays
+ * readable anywhere.
  */
 function drawCard(canvas: HTMLCanvasElement, text: CardText, accent: string, font: string) {
   canvas.width = W;
@@ -205,107 +198,59 @@ function drawCard(canvas: HTMLCanvasElement, text: CardText, accent: string, fon
 function ImageShare({ data }: { data: YearReview }) {
   const { t, tp, f, locale } = useI18n();
   const { session } = useSession();
-  const toast = useToast();
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [blob, setBlob] = useState<Blob | null>(null);
   const monthName = useMemo(
     () => new Intl.DateTimeFormat(intlLocales[locale], { month: 'narrow', timeZone: 'UTC' }),
     [locale],
   );
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const styles = getComputedStyle(document.documentElement);
-    const accent = styles.getPropertyValue('--accent').trim() || '#8b5cf6';
-    const font = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
-    const text: CardText = {
-      kicker: 'Taleshelf · ' + t('year.nav'),
-      year: String(data.year),
-      hours: f.number(hours(data.totals.minutes), 1),
-      hoursUnit: tp('year.hoursUnit', hours(data.totals.minutes)),
-      stats: [
-        { label: t('year.movies'), value: f.number(data.totals.movies) },
-        { label: t('year.shows'), value: f.number(data.totals.shows) },
-        { label: t('year.episodes'), value: f.number(data.totals.episodes) },
-        { label: t('year.activeDays'), value: f.number(data.totals.activeDays) },
-      ],
-      showsTitle: t('share.cardShows'),
-      moviesTitle: t('share.cardMovies'),
-      shows: data.topShows.map((item) => ({
-        title: item.media.title,
-        label: tp('year.episodeCount', item.views),
-      })),
-      movies: data.topMovies.map((item) => ({
-        title: item.media.title,
-        label: tp('year.views', item.views),
-      })),
-      genre: data.genres[0] ? t('share.cardGenre', { genre: data.genres[0].name }) : null,
-      months: data.months.map((month) => month.minutes),
-      monthLabels: data.months.map((month) =>
-        monthName.format(new Date(Date.UTC(2024, month.month - 1, 1))),
-      ),
-      footer: session.user ? '@' + session.user.username : 'Taleshelf',
-      partial: data.partial ? t('share.cardPartial') : null,
-    };
-    let cancelled = false;
-    void document.fonts.ready.then(() => {
-      if (cancelled) return;
-      drawCard(element, text, accent, font);
-      element.toBlob((result) => {
-        if (cancelled || !result) return;
-        setBlob(result);
-        setPreview((old) => {
-          if (old) URL.revokeObjectURL(old);
-          return URL.createObjectURL(result);
-        });
-      }, 'image/png');
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [data, t, tp, f, monthName, session.user]);
-  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
-  const name = 'taleshelf-' + data.year + '.png';
-  const file = blob ? new File([blob], name, { type: 'image/png' }) : null;
-  const canShareFile =
-    !!file && typeof navigator !== 'undefined' && !!navigator.canShare?.({ files: [file] });
+  const draw = useCallback(
+    (canvas: HTMLCanvasElement, font: string) => {
+      const styles = getComputedStyle(document.documentElement);
+      const accent = styles.getPropertyValue('--accent').trim() || '#8b5cf6';
+      const text: CardText = {
+        kicker: 'Taleshelf · ' + t('year.nav'),
+        year: String(data.year),
+        hours: f.number(hours(data.totals.minutes), 1),
+        hoursUnit: tp('year.hoursUnit', hours(data.totals.minutes)),
+        stats: [
+          { label: t('year.movies'), value: f.number(data.totals.movies) },
+          { label: t('year.shows'), value: f.number(data.totals.shows) },
+          { label: t('year.episodes'), value: f.number(data.totals.episodes) },
+          { label: t('year.activeDays'), value: f.number(data.totals.activeDays) },
+        ],
+        showsTitle: t('share.cardShows'),
+        moviesTitle: t('share.cardMovies'),
+        shows: data.topShows.map((item) => ({
+          title: item.media.title,
+          label: tp('year.episodeCount', item.views),
+        })),
+        movies: data.topMovies.map((item) => ({
+          title: item.media.title,
+          label: tp('year.views', item.views),
+        })),
+        genre: data.genres[0] ? t('share.cardGenre', { genre: data.genres[0].name }) : null,
+        months: data.months.map((month) => month.minutes),
+        monthLabels: data.months.map((month) =>
+          monthName.format(new Date(Date.UTC(2024, month.month - 1, 1))),
+        ),
+        footer: session.user ? '@' + session.user.username : 'Taleshelf',
+        partial: data.partial ? t('share.cardPartial') : null,
+      };
+      drawCard(canvas, text, accent, font);
+    },
+    [data, t, tp, f, monthName, session.user],
+  );
   return (
     <section className="share-block" aria-labelledby="share-image-title">
       <h3 id="share-image-title">
         <ImageIcon size={16} aria-hidden="true" /> {t('share.imageTitle')}
       </h3>
       <p className="muted small">{t('share.imageText')}</p>
-      <canvas ref={canvas} hidden />
-      <div className="share-preview">
-        {preview ? (
-          <img src={preview} alt={t('share.imageAlt', { year: data.year })} />
-        ) : (
-          <div className="skeleton share-preview-skeleton" />
-        )}
-      </div>
-      <div className="button-row">
-        {preview && (
-          <Button asChild variant="secondary">
-            <a href={preview} download={name}>
-              <Download size={15} /> {t('share.download')}
-            </a>
-          </Button>
-        )}
-        {canShareFile && (
-          <Button
-            onClick={() =>
-              void navigator
-                .share({ files: [file], title: t('share.shareTitle', { year: data.year }) })
-                .catch((failure: unknown) => {
-                  if ((failure as Error)?.name !== 'AbortError') toast(t('share.failed'), 'error');
-                })
-            }
-          >
-            <Share2 size={15} /> {t('share.shareImage')}
-          </Button>
-        )}
-      </div>
+      <ShareImage
+        draw={draw}
+        file={'taleshelf-' + data.year + '.png'}
+        alt={t('share.imageAlt', { year: data.year })}
+        title={t('share.shareTitle', { year: data.year })}
+      />
     </section>
   );
 }

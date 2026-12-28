@@ -301,6 +301,54 @@ test(
       expect(unknown.status()).toBe(400);
       await page.goto(address);
 
+      // The own shelf as a picture, made in the browser with the covers.
+      await page.getByRole('button', { name: 'Als Bild', exact: true }).click();
+      const picture = page.getByRole('dialog', { name: 'Dein Shelf als Bild' });
+      const image = picture.getByRole('img', { name: /^Das Shelf von/ });
+      await expect(image).toBeVisible({ timeout: 20000 });
+      expect(
+        await image.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]),
+      ).toEqual([1080, 1080]);
+      // Every place shows its cover: none has the plain color that stands in for a missing one.
+      expect(
+        await image.evaluate((img: HTMLImageElement) => {
+          const canvas = document.createElement('canvas');
+          [canvas.width, canvas.height] = [img.naturalWidth, img.naturalHeight];
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(img, 0, 0);
+          return [0, 1, 2, 3].map((place) => {
+            const { data } = ctx.getImageData(84 + 103 + 235 * place, 600, 1, 100);
+            return Array.from({ length: 100 }, (_, row) => data[row * 4]!).some((r) => r !== 43);
+          });
+        }),
+      ).toEqual([true, true, true, true]);
+      const download = page.waitForEvent('download');
+      await picture.getByRole('link', { name: 'Bild speichern' }).click();
+      await (await download).saveAs('test-results/shelf-picture.png');
+      await page.keyboard.press('Escape');
+
+      // Only what stood there for a day is remembered, and only for its owner.
+      expect(
+        await page.request.get('/api/me/shelf/history').then((response) => response.json()),
+      ).toEqual({ items: [] });
+      expect((await request.get('/api/me/shelf/history')).status()).toBe(401);
+      const gone = '/api/me/shelf/history/' + first.id;
+      expect((await page.request.delete(gone, { headers: owner.headers })).status()).toBe(404);
+      await expect(page.getByRole('button', { name: 'Früher hier' })).toHaveCount(0);
+
+      // The duel puts both shelves next to each other and marks what stands on both.
+      const theirs = await reader.request.put('/api/me/shelf/MOVIE', {
+        headers: visitor.headers,
+        data: { items: [{ id: third.id }, { id: second.id }] },
+      });
+      expect(theirs.ok()).toBe(true);
+      await reader.goto('/u/' + owner.username + '/compare');
+      const duel = reader.getByRole('region', { name: 'Eure Shelfs' });
+      await expect(duel).toContainText('1 Titel steht auf beiden');
+      await expect(duel.locator('.is-shared')).toHaveCount(2);
+      await expect(duel.getByRole('listitem')).toHaveCount(6);
+      await duel.screenshot({ path: 'test-results/shelf-duel.png' });
+
       // The shelf follows the visibility of the favourites.
       const hidden = await page.request.patch('/api/me/preferences', {
         headers: owner.headers,

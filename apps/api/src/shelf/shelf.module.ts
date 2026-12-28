@@ -2,6 +2,8 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
+  Get,
   HttpCode,
   Inject,
   Injectable,
@@ -16,6 +18,8 @@ import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { z } from 'zod';
 import {
+  SHELF_HISTORY_MAX,
+  SHELF_HISTORY_MIN_HOURS,
   shelfBoardInput,
   shelfBoardKind,
   shelfBoards,
@@ -24,9 +28,11 @@ import {
   type ShelfBoard,
   type ShelfBoardInput,
   type ShelfBoardKind,
+  type ShelfHistory,
   type ShelfItem,
   type Visibility,
 } from '@taleshelf/contracts';
+import type { Prisma } from '@taleshelf/database';
 import { AuthModule } from '../auth/auth.module.js';
 import { AuthService, type AuthSession } from '../auth/auth.service.js';
 import { displayCover } from '../books/serialization.js';
@@ -44,6 +50,7 @@ import {
 } from '../users/access.js';
 import { assertCanPublish } from '../users/sanctions.js';
 
+type ShelfRow = Prisma.ShelfItemGetPayload<object>;
 export interface ShelfOwner {
   id: string;
   visibility: Visibility;
@@ -70,6 +77,18 @@ export function inEdition(
       coverUrl: displayCover(edition.coverId, edition.coverUrl) ?? title.book.coverUrl,
     },
   };
+}
+
+/** The rows of a board that leave it for good and stood there long enough to be remembered. */
+export function leavingShelf<T extends { createdAt: Date }>(
+  before: ReadonlyMap<string, T>,
+  staying: readonly string[],
+  now = new Date(),
+): T[] {
+  const latest = now.getTime() - SHELF_HISTORY_MIN_HOURS * 3_600_000;
+  return [...before]
+    .filter(([id, row]) => !staying.includes(id) && row.createdAt.getTime() <= latest)
+    .map(([, row]) => row);
 }
 
 /**
@@ -174,6 +193,7 @@ export class ShelfService {
       );
       if (items.some(({ id, note }) => note && note !== before.get(id)?.note))
         await assertCanPublish(tx, userId);
+      await this.remember(tx, userId, kind, leavingShelf(before, ids));
       await tx.shelfItem.deleteMany({ where });
       await tx.shelfItem.createMany({
         data: items.map(({ id, note, spoiler }, place) => {
@@ -190,6 +210,75 @@ export class ShelfService {
         }),
       });
     });
+  }
+
+  /** Keeps what leaves the shelf, up to a limit; the oldest titles drop out. */
+  private async remember(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    board: ShelfBoardKind,
+    rows: ShelfRow[],
+  ) {
+    if (!rows.length) return;
+    await tx.shelfHistory.createMany({
+      data: rows.map(({ mediaId, workId, note, createdAt }) => ({
+        userId,
+        board,
+        mediaId,
+        workId,
+        note,
+        since: createdAt,
+      })),
+    });
+    const surplus = await tx.shelfHistory.findMany({
+      where: { userId },
+      orderBy: [{ until: 'desc' }, { id: 'asc' }],
+      skip: SHELF_HISTORY_MAX,
+      select: { id: true },
+    });
+    if (surplus.length)
+      await tx.shelfHistory.deleteMany({ where: { id: { in: surplus.map(({ id }) => id) } } });
+  }
+
+  /** What used to stand on the own shelf, newest first. */
+  async history(userId: string, language: string): Promise<ShelfHistory> {
+    const rows = await this.db.shelfHistory.findMany({
+      where: { userId },
+      orderBy: [{ until: 'desc' }, { id: 'asc' }],
+      take: SHELF_HISTORY_MAX,
+    });
+    const titles = await loadTitles(
+      this.db,
+      rows.map((row) =>
+        row.mediaId
+          ? { kind: 'media' as const, id: row.mediaId }
+          : { kind: 'book' as const, id: row.workId! },
+      ),
+      language,
+    );
+    return {
+      items: rows.flatMap((row) => {
+        const title = titles.get(row.mediaId ? 'media:' + row.mediaId : 'book:' + row.workId);
+        return title
+          ? [
+              {
+                id: row.id,
+                kind: shelfBoardKind.parse(row.board),
+                title,
+                note: row.note,
+                since: row.since.toISOString(),
+                until: row.until.toISOString(),
+              },
+            ]
+          : [];
+      }),
+    };
+  }
+  async forget(userId: string, id: string) {
+    const { count } = z.uuid().safeParse(id).success
+      ? await this.db.shelfHistory.deleteMany({ where: { id, userId } })
+      : { count: 0 };
+    if (!count) throw new NotFoundException('Titel nicht gefunden.');
   }
 
   /** Reports a note the reporter can see. */
@@ -225,6 +314,18 @@ class ShelfController {
     @Inject(ShelfService) private readonly shelf: ShelfService,
     @Inject(AuthService) private readonly auth: AuthService,
   ) {}
+  /** Titles that used to stand on the own shelf; private. */
+  @Get('me/shelf/history') async history(@Req() req: Request): Promise<ShelfHistory> {
+    const { userId } = await this.auth.require(req);
+    return this.shelf.history(userId, requestLanguage(req));
+  }
+  @Delete('me/shelf/history/:id') @HttpCode(204) async forget(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ) {
+    const { userId } = await this.auth.require(req);
+    await this.shelf.forget(userId, id);
+  }
   /** Saves one board of the own shelf from left to right. */
   @Put('me/shelf/:board') @HttpCode(204) async save(
     @Req() req: Request,

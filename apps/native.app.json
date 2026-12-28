@@ -3,7 +3,7 @@
   "name": "Taleshelf",
   "appId": "app.taleshelf",
   "scheme": "app.taleshelf",
-  "shellVersion": "0.1.0",
+  "shellVersion": "0.2.0",
   "productionOrigin": "https://taleshelf.app",
   "devOrigin": "http://localhost:4180",
   "background": { "dark": "#0e0f12", "light": "#f4f5f8" }

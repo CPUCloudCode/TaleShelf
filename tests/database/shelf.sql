@@ -17,6 +17,20 @@ BEGIN
     (gen_random_uuid(),owner_id,'MOVIE',0,movie_id,'Own reason'),
     (gen_random_uuid(),peer_id,'MOVIE',0,movie_id,'Foreign reason');
   INSERT INTO "ShelfItem" (id,"userId",board,place,"workId") VALUES (gen_random_uuid(),owner_id,'BOOK',0,work_id);
+  INSERT INTO "ShelfHistory" (id,"userId",board,"mediaId",note,since,until) VALUES
+    (gen_random_uuid(),owner_id,'MOVIE',second_id,'Earlier reason',now()-interval '9 days',now()),
+    (gen_random_uuid(),peer_id,'MOVIE',movie_id,'Foreign history',now()-interval '9 days',now());
+  BEGIN
+    INSERT INTO "ShelfHistory" (id,"userId",board,"mediaId",since,until)
+      VALUES (gen_random_uuid(),owner_id,'MOVIE',movie_id,now(),now()-interval '1 day');
+    RAISE EXCEPTION USING ERRCODE = 'ZZ001', MESSAGE = 'History that ends before it starts accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO "ShelfHistory" (id,"userId",board,"mediaId",since) VALUES (gen_random_uuid(),owner_id,'BOOK',movie_id,now());
+    RAISE EXCEPTION USING ERRCODE = 'ZZ001', MESSAGE = 'Film in the history of the book board accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
 
   -- A taken place, a title twice, a fifth place, the wrong kind of title and an endless note.
   FOREACH bad IN ARRAY ARRAY[
@@ -46,12 +60,20 @@ BEGIN
   IF has_table_privilege(current_user, '"ShelfItem"', 'SELECT') THEN
     RAISE EXCEPTION 'Worker can read shelves';
   END IF;
+  IF has_table_privilege(current_user, '"ShelfHistory"', 'SELECT') THEN
+    RAISE EXCEPTION 'Worker can read the history of shelves';
+  END IF;
   SELECT * INTO STRICT fixture FROM shelf_fixture;
   result := taleshelf_transfer_export(fixture.job_id);
   IF jsonb_array_length(result->'ShelfItem') <> 2 THEN RAISE EXCEPTION 'Incorrect shelf scope'; END IF;
   IF NOT result->'ShelfItem' @> '[{"title":"Shelf SQL film","note":"Own reason"},{"title":"Shelf SQL book"}]' THEN
     RAISE EXCEPTION 'Titles or notes of the shelf missing';
   END IF;
+  IF jsonb_array_length(result->'ShelfHistory') <> 1
+    OR NOT result->'ShelfHistory' @> '[{"title":"Shelf SQL second","note":"Earlier reason"}]' THEN
+    RAISE EXCEPTION 'Incorrect history of the shelf';
+  END IF;
+  IF result::text LIKE '%Foreign history%' THEN RAISE EXCEPTION 'Foreign history leaked'; END IF;
   IF result::text LIKE '%Foreign reason%' THEN RAISE EXCEPTION 'Foreign note leaked'; END IF;
   IF NOT result->'Media' @> jsonb_build_array(jsonb_build_object('id', fixture.movie_id)) THEN
     RAISE EXCEPTION 'Titles of the shelf missing';
@@ -65,6 +87,7 @@ BEGIN
   DELETE FROM "User" WHERE id = fixture.owner_id;
   ASSERT NOT EXISTS (SELECT FROM "ShelfItem" WHERE "userId" = fixture.owner_id), 'Shelf retained';
   ASSERT EXISTS (SELECT FROM "ShelfItem" WHERE "userId" = fixture.peer_id), 'Foreign shelf deleted';
+  ASSERT NOT EXISTS (SELECT FROM "ShelfHistory" WHERE "userId" = fixture.owner_id), 'Shelf history retained';
   DELETE FROM "Media" WHERE id = fixture.movie_id;
   ASSERT NOT EXISTS (SELECT FROM "ShelfItem" WHERE "userId" = fixture.peer_id), 'Deleted title left on a shelf';
 END $$;

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { Popover, PopoverContent, PopoverPortal, PopoverTrigger } from '@taleshelf/ui';
-import type { ProfileVerification } from '@taleshelf/contracts';
+import type { ProfileVerification, UserRef } from '@taleshelf/contracts';
 import { useI18n, type MessageKey } from '../../i18n';
 
 /** Rosette with a check: the verified mark. Filled, so it stays legible at 14px. */
@@ -41,6 +41,17 @@ export function VerifiedIcon({ size = 14 }: { size?: number }) {
     <span className="verified-icon" title={t('verify.badge')}>
       <VerifiedMark size={size} />
       <span className="sr-only">{t('verify.badge')}</span>
+    </span>
+  );
+}
+
+/** A display name with the mark behind it, where the profile is confirmed. */
+export function UserName({ user }: { user: Pick<UserRef, 'displayName' | 'verified'> }) {
+  if (!user.verified) return user.displayName;
+  return (
+    <span className="user-name">
+      {user.displayName}
+      <VerifiedIcon />
     </span>
   );
 }

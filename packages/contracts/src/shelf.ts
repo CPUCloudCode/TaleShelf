@@ -12,6 +12,9 @@ export type ShelfBoardKind = (typeof shelfBoards)[number];
 export const shelfBoardKind = z.enum(shelfBoards);
 export const SHELF_PLACES = 4;
 export const SHELF_NOTE_MAX = 300;
+/** A title that stood at least this long is remembered when it leaves; trying things out is not. */
+export const SHELF_HISTORY_MIN_HOURS = 24;
+export const SHELF_HISTORY_MAX = 100;
 
 /** How the shelf looks, for everyone who sees it: `glow` lights the wall in the covers' colours. */
 export const shelfStyles = ['glow', 'wood', 'glass', 'retro', 'cinema'] as const;
@@ -72,4 +75,18 @@ export interface ProfileShelf {
   boards: ShelfBoard[];
   /** Owner only: who may see the shelf (follows the favourites). */
   audience: Visibility | null;
+}
+
+/** A title that used to stand on the own shelf. Nobody else sees these. */
+export interface ShelfPastItem {
+  id: string;
+  kind: ShelfBoardKind;
+  title: PublishedListTitle;
+  note: string;
+  since: string;
+  until: string;
+}
+export interface ShelfHistory {
+  /** Newest first. */
+  items: ShelfPastItem[];
 }

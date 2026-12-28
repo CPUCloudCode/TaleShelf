@@ -2,14 +2,16 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { Library, Palette, Pencil, Plus } from 'lucide-react';
+import { History, Image as ImageIcon, Library, Palette, Pencil, Plus } from 'lucide-react';
 import { Button, Dialog } from '@taleshelf/ui';
 import { SHELF_PLACES, type PublicProfile, type ShelfBoard } from '@taleshelf/contracts';
 import { useI18n } from '../../i18n';
 import { ProfileShell } from '../profile/profile';
 import { EmptyState, ErrorState } from '../shared/feedback/states';
 import { ShelfEditor } from './shelf-editor';
+import { ShelfHistoryDialog, useShelfHistory } from './shelf-history';
 import { ShelfObject, coverStyle, shelfTitle, useShelf } from './shelf-parts';
+import { ShelfShare } from './shelf-share';
 import { ShelfStage, placeId } from './shelf-stage';
 import { ShelfStylePicker } from './shelf-style';
 
@@ -111,6 +113,9 @@ function ShelfTab({ profile }: { profile: PublicProfile }) {
   const [taken, setTaken] = useState(params.get('item'));
   const [editing, setEditing] = useState<{ board: ShelfBoard; select?: string } | null>(null);
   const [styling, setStyling] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [looking, setLooking] = useState(false);
+  const history = useShelfHistory(isSelf);
   const putBack = () => {
     setTaken(null);
     // Reloading must not take the linked title out again.
@@ -134,9 +139,21 @@ function ShelfTab({ profile }: { profile: PublicProfile }) {
           {boards.some(({ items }) => items.some(({ note }) => note)) && ' ' + t('shelf.leadNote')}
         </p>
         {isSelf && (
-          <Button type="button" size="sm" variant="secondary" onClick={() => setStyling(true)}>
-            <Palette size={15} aria-hidden="true" /> {t('shelf.design')}
-          </Button>
+          <div className="button-row">
+            {!!history.data?.items.length && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setLooking(true)}>
+                <History size={15} aria-hidden="true" /> {t('shelf.history')}
+              </Button>
+            )}
+            {boards.some(({ items }) => items.length) && (
+              <Button type="button" size="sm" variant="secondary" onClick={() => setSharing(true)}>
+                <ImageIcon size={15} aria-hidden="true" /> {t('shelf.image')}
+              </Button>
+            )}
+            <Button type="button" size="sm" variant="secondary" onClick={() => setStyling(true)}>
+              <Palette size={15} aria-hidden="true" /> {t('shelf.design')}
+            </Button>
+          </div>
         )}
         {audience && audience !== 'PUBLIC' && (
           <p className="field-hint">
@@ -169,6 +186,12 @@ function ShelfTab({ profile }: { profile: PublicProfile }) {
       >
         <ShelfStylePicker current={profile.shelfStyle} label={t('shelf.designTitle')} />
       </Dialog>
+      {sharing && (
+        <ShelfShare profile={profile} boards={boards} onClose={() => setSharing(false)} />
+      )}
+      {looking && history.data && (
+        <ShelfHistoryDialog history={history.data} onClose={() => setLooking(false)} />
+      )}
       {board && taken && (
         <ShelfStage
           board={board}
