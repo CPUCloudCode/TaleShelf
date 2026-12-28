@@ -28,6 +28,61 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="@string/custom_url_scheme" />
             </intent-filter>
+
+            <!-- Links to Taleshelf open here (docs/APPS.md). Same list as APP_LINK_SECTIONS. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${appLinkHost}" />
+                <data android:path="/movies" />
+                <data android:pathPrefix="/movies/" />
+                <data android:path="/shows" />
+                <data android:pathPrefix="/shows/" />
+                <data android:path="/media" />
+                <data android:pathPrefix="/media/" />
+                <data android:path="/open" />
+                <data android:pathPrefix="/open/" />
+                <data android:path="/person" />
+                <data android:pathPrefix="/person/" />
+                <data android:path="/company" />
+                <data android:pathPrefix="/company/" />
+                <data android:path="/network" />
+                <data android:pathPrefix="/network/" />
+                <data android:path="/search" />
+                <data android:pathPrefix="/search/" />
+                <data android:path="/books" />
+                <data android:pathPrefix="/books/" />
+                <data android:path="/lists" />
+                <data android:pathPrefix="/lists/" />
+                <data android:path="/routes" />
+                <data android:pathPrefix="/routes/" />
+                <data android:path="/recaps" />
+                <data android:pathPrefix="/recaps/" />
+                <data android:path="/reviews" />
+                <data android:pathPrefix="/reviews/" />
+                <data android:path="/rankings" />
+                <data android:pathPrefix="/rankings/" />
+                <data android:path="/u" />
+                <data android:pathPrefix="/u/" />
+                <data android:path="/community" />
+                <data android:pathPrefix="/community/" />
+                <data android:path="/circles" />
+                <data android:pathPrefix="/circles/" />
+                <data android:path="/vote" />
+                <data android:pathPrefix="/vote/" />
+                <data android:path="/invite" />
+                <data android:pathPrefix="/invite/" />
+                <data android:path="/parties" />
+                <data android:pathPrefix="/parties/" />
+                <data android:path="/calendar" />
+                <data android:pathPrefix="/calendar/" />
+                <data android:path="/notifications" />
+                <data android:pathPrefix="/notifications/" />
+                <data android:path="/year/shared" />
+                <data android:pathPrefix="/year/shared/" />
+            </intent-filter>
         </activity>
 
         <provider

@@ -70,10 +70,23 @@ export async function nativeListen<T>(
   return () => undefined;
 }
 
-/** URL that cold-started the app (Android/iOS), e.g. the sign-in return. */
+const LINKS_KEY = 'taleshelf.openedLinks';
+
+/** Notes a link as opened; false if this app window opened it before. */
+export function rememberLink(url: string) {
+  const opened = JSON.parse(sessionStorage.getItem(LINKS_KEY) ?? '[]') as string[];
+  if (opened.includes(url)) return false;
+  sessionStorage.setItem(LINKS_KEY, JSON.stringify([...opened, url]));
+  return true;
+}
+
+/**
+ * URL that cold-started the app (Android/iOS): a Taleshelf link or the sign-in return. The shell
+ * repeats it after every page load, so a link that was opened already is left out.
+ */
 export async function nativeLaunchUrl() {
-  const result = await call<{ url?: string } | undefined>('App', 'getLaunchUrl');
-  return result?.url ?? null;
+  const url = (await call<{ url?: string } | undefined>('App', 'getLaunchUrl'))?.url;
+  return url && rememberLink(url) ? url : null;
 }
 
 export function nativeMinimize() {

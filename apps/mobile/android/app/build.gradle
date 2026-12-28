@@ -27,6 +27,7 @@ android {
         versionCode shellVersion[0] * 10000 + shellVersion[1] * 100 + shellVersion[2]
         versionName nativeApp.shellVersion
         resValue 'string', 'app_name', nativeApp.name
+        manifestPlaceholders = [appLinkHost: new URI(nativeApp.productionOrigin).host]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

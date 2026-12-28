@@ -279,6 +279,8 @@ for (const gate of ['on', 'off']) {
       '/_next/static/css/app-0a1b2c.css',
       '/api/apps/desktop/update/windows/x86_64/0.1.0',
       '/api/apps/desktop/update/darwin/aarch64/1.12.3',
+      '/.well-known/assetlinks.json',
+      '/.well-known/apple-app-site-association',
     ];
     for (const [path, method] of [
       ['/api/oauth/token', 'POST'],
@@ -352,6 +354,9 @@ for (const gate of ['on', 'off']) {
       '/api/alpha/check',
       '/api/alpha/ticket',
       '/api/apps/downloads',
+      '/.well-known/assetlinks.json/other',
+      '/.well-known/assetlinks.json/../../private',
+      '/.well-known/other.json',
       '/api/apps/desktop/update/windows/x86_64/0.1',
       '/api/apps/desktop/update/android/x86_64/0.1.0',
       '/api/apps/desktop/update/windows/x86_64/0.1.0/../../../../../me',

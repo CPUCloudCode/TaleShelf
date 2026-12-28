@@ -103,6 +103,8 @@ volumes
 
 # Native shells (not part of the server images)
 apps/mobile/android
+# A unit test compares its links with the web app.
+!apps/mobile/android/app/src/main/AndroidManifest.xml
 apps/mobile/ios
 apps/mobile/www
 apps/desktop/src-tauri
