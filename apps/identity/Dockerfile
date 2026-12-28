@@ -4,7 +4,7 @@ COPY apps/identity/fetch-guava.mjs /fetch-guava.mjs
 RUN node /fetch-guava.mjs /guava.jar
 FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 AS keycloak
 # Small own step that keeps external sign-ins signed in; compiled against this Keycloak's classes.
-FROM eclipse-temurin:21-jdk-alpine@sha256:c07bb82e004a166b5d3d63b84ad70e2e822f228505e2e0c0b8dfdc2890d22f13 AS providers
+FROM eclipse-temurin:25-jdk-alpine@sha256:22edbb1021420ae6e248519d1af07577742314d67d4c60fcbb2e285b7e47fa78 AS providers
 COPY --from=keycloak /opt/keycloak/lib/lib/main/ /classpath/
 COPY apps/identity/providers/ /src/
 RUN javac --release 21 -proc:none -cp '/classpath/*' -d /classes $(find /src/src -name '*.java') \
