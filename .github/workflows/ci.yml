@@ -70,7 +70,7 @@ jobs:
           printf '%s\n' "${images[@]}"
           docker save "${images[@]}" | zstd -T0 -3 -q -o images.tar.zst
           ls -lh images.tar.zst
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: images
           path: images.tar.zst

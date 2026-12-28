@@ -161,7 +161,7 @@ jobs:
               fi ;;
           esac
           ls -l "$out"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app-desktop-${{ runner.os }}
           path: ${{ runner.temp }}/release/*
@@ -216,13 +216,13 @@ jobs:
           cp "$outputs/apk/release/app-release.apk" "$out/Taleshelf-${SHELL_VERSION}.apk"
           mkdir -p "$RUNNER_TEMP/play"
           cp "$outputs/bundle/release/app-release.aab" "$RUNNER_TEMP/play/Taleshelf-${SHELL_VERSION}.aab"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app-android
           path: ${{ runner.temp }}/release/*
           if-no-files-found: error
       # The AAB goes to Google Play only: a workflow artifact, never part of the release.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: google-play-bundle
           path: ${{ runner.temp }}/play/*.aab
@@ -252,7 +252,7 @@ jobs:
         env:
           SHELL_VERSION: ${{ needs.verify.outputs.version }}
         run: pnpm --dir apps/mobile native:ios "$RUNNER_TEMP/release/Taleshelf-${SHELL_VERSION}-ios-unsigned.ipa"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app-ios
           path: ${{ runner.temp }}/release/*
@@ -311,11 +311,11 @@ jobs:
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: files/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-files
           path: files/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-notes-apps
           path: APPS.md
