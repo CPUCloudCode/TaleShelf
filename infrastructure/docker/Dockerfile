@@ -7,7 +7,7 @@ RUN mkdir -p /runtime-lib && cp -L --parents /usr/lib/*-linux-gnu/libatomic.so.1
 FROM system AS migration-runtime
 # Package managers are build tools, and must not ship with the public services.
 RUN rm -rf /usr/local/lib/node_modules /opt/yarn* && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2 AS runtime
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime
 COPY --from=system /usr/local/bin/node /usr/local/bin/node
 COPY --from=system /runtime-lib/ /
 WORKDIR /app
