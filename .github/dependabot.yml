@@ -17,6 +17,11 @@ updates:
       # Types follow the lowest supported Node.js version (engines: >=24), not the container runtime.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # Prisma 8 replaces the generated client with a new ORM: a migration of its own, not an update.
+      - dependency-name: 'prisma'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@prisma/*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: docker
     directory: /infrastructure/docker
     schedule:

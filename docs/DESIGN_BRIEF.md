@@ -12,7 +12,7 @@ Taleshelf is a personal and prospectively social platform for discovering, colle
 
 The local system runs entirely in Docker. The architecture follows Kurslink and LedgerFlow, in particular the separation of application and identity.
 
-- Frontend: Next.js App Router, React, strict TypeScript, Tailwind CSS, shared UI primitives in the style of Radix/shadcn, Lucide, TanStack Query, React Hook Form/Zod, Motion.
+- Frontend: Next.js App Router, React, strict TypeScript, Tailwind CSS, shared UI primitives in the style of Radix/shadcn, Lucide, TanStack Query, React Hook Form/Zod, CSS animations.
 - Backend: modular NestJS REST API with OpenAPI, Prisma 7 and PostgreSQL.
 - Background processing: BullMQ worker and Redis; metadata cache and server-side sessions.
 - Identity: separate Keycloak with its own database, OIDC Authorization Code + PKCE, e-mail verification, sign-in/sign-out and backchannel session revocation.

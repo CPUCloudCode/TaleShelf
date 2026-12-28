@@ -9,7 +9,7 @@ The binding procedure for releases and production operation of Taleshelf. Agents
 - **Images contain no secrets and no server addresses.** Everything comes from `.env.production` at runtime (only on the server, `chmod 600`, never committed). `.dockerignore` excludes `.env*`.
 - **No database or volume resets.** Migrations run forward through the `migrate` service.
 - **Runtime:** public Node services run as UID 65532 in a minimal distroless base without shell or package manager. Diagnose through Node or separate tooling containers. The shared `database` release image for app and identity contains PostgreSQL 18.7 with package updates and runs directly as `postgres`, without `gosu`. Migration and database tools remain separate images. On updates keep using existing PostgreSQL 18 volumes; follow the notes on indexes in the minor releases.
-- **Dependency fixes:** the `gateway` release image builds Caddy 2.11.9 with `x/net` 0.62.0. The identity image replaces Guava with the SHA-256-verified 33.7.2-jre and then runs Keycloak's build. The original JAR file name is kept because of the upstream classpath; the internal Maven version is updated. Review this interim fix with the next Keycloak update and remove it once the vendor ships the fix. Build all images exclusively with the release script outside the VPS.
+- **Dependency fixes:** the `gateway` release image builds Caddy 2.11.9 with `x/net` 0.62.0. The identity image no longer replaces Guava: Keycloak ships the fixed 33.7.2-jre itself since 26.8.4. The first start after a Keycloak update migrates the identity database, and an older Keycloak version should not run on it afterwards: back it up before the update. Build all images exclusively with the release script outside the VPS.
 
 ## Capacity (beta)
 

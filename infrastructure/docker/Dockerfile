@@ -1,4 +1,4 @@
-FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS system
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS system
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1 SCARF_ANALYTICS=false
@@ -7,7 +7,7 @@ RUN mkdir -p /runtime-lib && cp -L --parents /usr/lib/*-linux-gnu/libatomic.so.1
 FROM system AS migration-runtime
 # Package managers are build tools, and must not ship with the public services.
 RUN rm -rf /usr/local/lib/node_modules /opt/yarn* && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2 AS runtime
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime
 COPY --from=system /usr/local/bin/node /usr/local/bin/node
 COPY --from=system /runtime-lib/ /
 WORKDIR /app
@@ -95,7 +95,7 @@ COPY --from=build --chown=65532:65532 /app/docs/releases /app/releases
 USER 65532:65532
 EXPOSE 4001
 CMD ["node", "dist/support-main.js"]
-FROM postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 AS database
+FROM postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5 AS database
 # Apply available distro fixes; running as postgres needs no root-to-user helper.
 RUN apk upgrade --no-cache && rm -f /usr/local/bin/gosu
 USER postgres

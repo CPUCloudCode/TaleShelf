@@ -81,7 +81,7 @@ client ID.
 - Data sync and sign-in are independent. Removing a sign-in provider deletes neither the sync
   connection nor imported user data. Sync can still be paused or disconnected.
 - The last external sign-in method can only be removed if there is a password or another active
-  provider. When removing a broker link, Keycloak 26.8.2 currently does not count passkeys alone as a
+  provider. When removing a broker link, Keycloak 26.8.4 currently does not count passkeys alone as a
   replacement. Passkeys remain available as a regular sign-in option.
 - If the external account is deleted or blocked, the next external sign-in cannot succeed. An
   existing Keycloak session can continue until it expires. The Taleshelf account, personal data and
