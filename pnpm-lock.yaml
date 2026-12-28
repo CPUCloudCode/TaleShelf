@@ -272,8 +272,8 @@ importers:
         specifier: 6.2.0
         version: 6.2.0
       nodemailer:
-        specifier: 10.6.7
-        version: 10.6.7
+        specifier: 11.2.0
+        version: 11.2.0
       pino:
         specifier: 10.4.0
         version: 10.4.0
@@ -3035,8 +3035,8 @@ packages:
   node-int64@0.4.0:
     resolution: {integrity: sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw==}
 
-  nodemailer@10.6.7:
-    resolution: {integrity: sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==}
+  nodemailer@11.2.0:
+    resolution: {integrity: sha512-JZ4P/tTPelOob20ST41L/4VxkE8PST2lAgTSPsWds0mzy0tT/k3gT7tQiAYrhT72YHIY5wgx4qGGNM/pQgT6Tg==}
     engines: {node: '>=20.0.0'}
 
   oauth4webapi@3.8.9:
@@ -6056,7 +6056,7 @@ snapshots:
 
   node-int64@0.4.0: {}
 
-  nodemailer@10.6.7: {}
+  nodemailer@11.2.0: {}
 
   oauth4webapi@3.8.9: {}
 
