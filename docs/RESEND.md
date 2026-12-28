@@ -14,7 +14,7 @@ Expect about 30 minutes of work, plus the time until the DNS records have propag
 - Access to the DNS management of the domain, `taleshelf.app` in the example.
 - A running VPS with the `fc` alias from [DEPLOYMENT.md](DEPLOYMENT.md).
 - The private `.env.production`, on the server and as a private copy on your machine.
-- Locally, a checkout of the repository at the release version and Node 22 or newer.
+- Locally, a checkout of the repository at the release version and Node 24 or newer.
 
 ## 1. Create the account and the sending domain
 

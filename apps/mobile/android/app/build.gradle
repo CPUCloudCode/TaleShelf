@@ -6,13 +6,24 @@ def shellVersion = nativeApp.shellVersion.tokenize('.').collect { it as int }
 // Release signing only from the environment (CI secrets or a local shell); never from files in git.
 def keystore = System.getenv('TALESHELF_KEYSTORE_FILE')
 
+// Gradle 10 no longer looks these up in the root project on its own.
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
 android {
     namespace = "app.taleshelf"
     compileSdk = rootProject.ext.compileSdkVersion
+    // The app name comes from apps/native.app.json; AGP 9 has generated resource values off.
+    buildFeatures {
+        resValues = true
+    }
     defaultConfig {
         applicationId "app.taleshelf"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode shellVersion[0] * 10000 + shellVersion[1] * 100 + shellVersion[2]
         versionName nativeApp.shellVersion
         resValue 'string', 'app_name', nativeApp.name
@@ -41,14 +52,8 @@ android {
         release {
             if (keystore) signingConfig signingConfigs.release
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
-    }
-}
-
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
     }
 }
 
@@ -61,7 +66,6 @@ dependencies {
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'

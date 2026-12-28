@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Runs Gradle in android/ with a JDK 21 (Capacitor 8 compiles with Java 21) and the Android SDK.
+ * Runs Gradle in android/ with a JDK 21 (Capacitor 9 compiles with Java 21) and the Android SDK.
  * Order: TALESHELF_JAVA_HOME, a portable JDK under <repo>/.local/tools/jdk-21*, then JAVA_HOME.
  * Nothing machine-specific is committed (see docs/APPS.md).
  */

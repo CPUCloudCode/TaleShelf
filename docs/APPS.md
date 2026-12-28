@@ -4,8 +4,8 @@ Taleshelf ships as a store and desktop app without a second UI code base. Both s
 
 | Platform | Technology  | Distribution                                       | Shell updates                          |
 | -------- | ----------- | -------------------------------------------------- | -------------------------------------- |
-| Android  | Capacitor 8 | Google Play (AAB), signed APK in GitHub releases   | Play, or a notice about a newer APK    |
-| iOS      | Capacitor 8 | App Store / TestFlight; unsigned IPA until then    | App Store                              |
+| Android  | Capacitor 9 | Google Play (AAB), signed APK in GitHub releases   | Play, or a notice about a newer APK    |
+| iOS      | Capacitor 9 | App Store / TestFlight; unsigned IPA until then    | App Store                              |
 | Windows  | Tauri 2     | Microsoft Store (MSIX), NSIS installer in releases | Store or signed Tauri updater          |
 | macOS    | Tauri 2     | Universal DMG in releases                          | Signed Tauri updater                   |
 | Linux    | Tauri 2     | AppImage, .deb, .rpm in releases (Flathub later)   | AppImage: Tauri updater, others notice |
@@ -59,7 +59,7 @@ Plain HTTP is only allowed if the origin is `http:` (local builds). **Production
 
 ## Android: build and test locally
 
-Requirements: Android Studio (SDK 36, emulator), **JDK 21** (Capacitor 8 compiles with Java 21; JDK 17 and Android Studio's JBR 25 do not work with Gradle 8.14). `apps/mobile/scripts/gradle.mjs` uses `TALESHELF_JAVA_HOME` (e.g. `C:/Program Files/Java/jdk-21`), otherwise a portable `.local/tools/jdk-21*`, otherwise `JAVA_HOME`. `ANDROID_HOME` is derived from the default path if necessary.
+Requirements: **Node 24** or newer (the Capacitor 9 CLI refuses older versions), Android Studio (SDK 37, emulator) and **JDK 21** (Capacitor 9 compiles with Java 21). The app runs on Android 8.0 and newer. `apps/mobile/scripts/gradle.mjs` uses `TALESHELF_JAVA_HOME` (e.g. `C:/Program Files/Java/jdk-21`), otherwise a portable `.local/tools/jdk-21*`, otherwise `JAVA_HOME`. `ANDROID_HOME` is derived from the default path if necessary.
 
 ```sh
 docker compose up -d                                   # local stack
@@ -71,13 +71,13 @@ adb reverse tcp:4180 tcp:4180 && adb reverse tcp:4181 tcp:4181
 adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Without `TALESHELF_APP_ORIGIN` the app points at production. Debug builds are called "Taleshelf Dev" (`app.taleshelf.debug`) and can be installed next to the release app.
+Without `TALESHELF_APP_ORIGIN` the app points at production. For the local stack, Capacitor 9 allows unencrypted connections in the committed `AndroidManifest.xml` and adds `res/xml/network_security_config.xml`. Run `pnpm --dir apps/mobile native:sync` afterwards: it removes both, as every release build does. Never commit them. Debug builds are called "Taleshelf Dev" (`app.taleshelf.debug`) and can be installed next to the release app.
 
 Icons, adaptive icons and splash (light/dark, Android 12 splash API) are generated from the Taleshelf mark in `packages/ui/src/brand.ts`: `pnpm --dir apps/mobile native:assets`. The splash disappears as soon as the web app knows the session, after 6 s at the latest. Without a connection the app shows the offline page with "Try again". The WebView storage with the session cookie is excluded from Android backups and device transfers.
 
 ## iOS: unsigned build
 
-`pnpm --dir apps/mobile native:ios <output.ipa>` runs on macOS with Xcode only. It generates the iOS project, adds the URL scheme for the sign-in return and the allowed app domain, and builds without a signature. The release workflow does this on a macOS runner when its option `ios` is switched on. It is off by default until the Apple account exists, so releases do not wait for a preview nobody can install.
+`pnpm --dir apps/mobile native:ios <output.ipa>` runs on macOS with Xcode 27 or newer only; the app needs iOS 16. It generates the iOS project, adds the URL scheme for the sign-in return and the allowed app domain, and builds without a signature. The release workflow does this on a macOS runner when its option `ios` is switched on. It is off by default until the Apple account exists, so releases do not wait for a preview nobody can install.
 
 **An unsigned IPA cannot be installed directly on an iPhone.** It proves that the build works. For tests on your own device it has to be signed with your own Apple ID, for example with Xcode or a sideloading tool; with a free Apple ID such an installation expires after seven days. Regular installation needs the Apple Developer Program: first TestFlight, then the App Store. The project is then committed, and `release.yml` gets a signed build with an App Store Connect API key.
 
@@ -161,14 +161,14 @@ The direct .exe is **unsigned** for now. SmartScreen shows a notice on startup; 
 
 ## Store checklists (before the first upload)
 
-- **Google Play:** a new personal account needs a closed test with 12 testers over 14 days before production access. Also: data safety form, public URL for account deletion, content rating, privacy policy, targetSdk 36.
+- **Google Play:** a new personal account needs a closed test with 12 testers over 14 days before production access. Also: data safety form, public URL for account deletion, content rating, privacy policy. The target SDK 37 is newer than Google Play currently asks for.
 - **Microsoft Store:** individual account (free), MSIX, privacy URL, age rating.
 - **Apple (phase 4):** Apple Developer Program, iOS project through `cap add ios` on macOS (CI). Guideline 4.2 demands real added value, so push, sharing and a "Continue watching" widget belong in the first iOS version. Guideline 4.8 demands an equivalent privacy-friendly sign-in alongside Google: argue that e-mail/password or passkey through Keycloak fulfills this, otherwise add "Sign in with Apple" as a Keycloak IdP. Also the app privacy details. Account deletion in the app exists.
 - **Everywhere:** TMDB attribution in "About Taleshelf" (exists); do not announce features that do not exist yet.
 
 ## Still open
 
-- Capacitor 9 (released in December 2026): requires Node 24, AGP 9.4/Gradle 9.8, minSdk 26, compile/targetSdk 37, Xcode 27 and iOS 16. `SystemBars.insetsHandling` also defaults to `native` now; Taleshelf sets `css` explicitly. Migrate with `npx cap migrate` once Node 24 runs locally and in CI, before the iOS launch at the latest. targetSdk 36 is sufficient for Google Play until the next increase (August 2027).
+- The iOS shell has not been built with Capacitor 9 yet. That needs a Mac runner with Xcode 27; `scripts/ios.mjs` generates the project from the new template.
 - Committed iOS project, TestFlight and signing (after the Apple account); macOS notarization.
 - Push notifications: planned in steps, without a Firebase project of our own if the trial succeeds ([Roadmap, phase 5](ROADMAP.md#phase-5--extensions)).
 - App links/universal links (`assetlinks.json`, `apple-app-site-association`) once links from e-mails should open directly in the app.
