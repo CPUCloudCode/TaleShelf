@@ -34,6 +34,25 @@ export function clearsMark(
   return episodes.slice(0, index + 1).every((item) => item.watched);
 }
 
+/**
+ * Last episode of one season the viewer has seen without a gap anywhere before it, null when
+ * there is none. Agrees with `clearsMark`.
+ */
+export function reachedIn(
+  episodes: SeenEpisode[],
+  unimportedSeasons: number[],
+  season: number,
+  completed: boolean,
+): number | null {
+  const last = episodes
+    .filter((item) => item.season === season)
+    .filter((item) =>
+      clearsMark(episodes, unimportedSeasons, { season, episode: item.episode }, completed),
+    )
+    .at(-1);
+  return last?.episode ?? null;
+}
+
 /** Episode order: negative when `a` comes before `b`. */
 export function compareMarks(a: EpisodeMark, b: EpisodeMark) {
   return a.season - b.season || a.episode - b.episode;

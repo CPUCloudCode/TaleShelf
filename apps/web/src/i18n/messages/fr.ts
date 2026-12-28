@@ -72,6 +72,7 @@ import { privacyMessages } from './privacy';
 import { favoritesMessages } from './favorites';
 import { milestoneMessages } from './milestones';
 import { auraMessages } from './aura';
+import { seasonRecapMessages } from './season-recaps';
 import { viewingRouteMessages } from './viewing-routes';
 import { shelfMessages } from './shelf';
 import { draftMessages } from './drafts';
@@ -199,6 +200,7 @@ export const fr: Messages = {
   ...milestoneMessages.fr,
   ...auraMessages.fr,
   ...viewingRouteMessages.fr,
+  ...seasonRecapMessages.fr,
   ...shelfMessages.fr,
   ...draftMessages.fr,
   ...publishedListMessages.fr,

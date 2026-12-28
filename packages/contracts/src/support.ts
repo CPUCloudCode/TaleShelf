@@ -109,6 +109,7 @@ export const ticketCategoryLabels: Record<string, string> = {
   REVIEW_COMMENT: 'Rezensionskommentar',
   PERSON_REVIEW: 'Personen-Rezension',
   SHELF_NOTE: 'Text im Shelf',
+  SEASON_RECAP: 'Staffelrückblick',
   IDEA: 'Idee',
   IDEA_COMMENT: 'Ideenkommentar',
   BOOK_PROPOSAL: 'Buchvorschlag',
@@ -128,6 +129,7 @@ export const reportKinds = [
   'REVIEW_COMMENT',
   'PERSON_REVIEW',
   'SHELF_NOTE',
+  'SEASON_RECAP',
   'IDEA',
   'IDEA_COMMENT',
 ] as const;

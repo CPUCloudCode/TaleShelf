@@ -34,6 +34,7 @@ export type MailType = Exclude<
   | 'VERIFICATION'
   | 'ROUTE_PROPOSAL'
   | 'LIST_PROPOSAL'
+  | 'RECAP_PROPOSAL'
 >;
 type Copy = {
   subject: Record<MailType, string>;

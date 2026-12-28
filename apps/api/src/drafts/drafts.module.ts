@@ -32,6 +32,7 @@ import {
   type EditorDraftSummary,
   type ListDraft,
   type ListDraftDetail,
+  type RecapDraftDetail,
   type RouteDraftDetail,
 } from '@taleshelf/contracts';
 import { AuthModule } from '../auth/auth.module.js';
@@ -55,23 +56,44 @@ const draftId = (value: string) => {
 export class DraftsService {
   constructor(@Inject(DB) private readonly db: PrismaClient) {}
 
-  async list(userId: string, kind: EditorDraftKind): Promise<{ items: EditorDraftSummary[] }> {
+  async list(
+    userId: string,
+    kind: EditorDraftKind,
+    language: string,
+  ): Promise<{ items: EditorDraftSummary[] }> {
     const rows = await this.db.editorDraft.findMany({
       where: { userId, kind },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
     });
+    const drafts = rows.map((row) => ({ row, content: editorDraft.parse(row.content) }));
+    const series = await this.media(
+      drafts.flatMap(({ content }) =>
+        content.kind === 'RECAP' && content.mediaId ? [content.mediaId] : [],
+      ),
+      language,
+    );
     return {
-      items: rows.map((row) => {
-        const content = editorDraft.parse(row.content);
+      items: drafts.map(({ row, content }): EditorDraftSummary => {
+        const base = { id: row.id, updatedAt: row.updatedAt.toISOString() };
+        if (content.kind === 'RECAP')
+          return {
+            ...base,
+            kind: content.kind,
+            title: series.find(({ id }) => id === content.mediaId)?.title ?? '',
+            season: content.season,
+            listKind: null,
+            count: content.text.length,
+            change: !!content.proposal,
+          };
         const list = content.kind === 'LIST';
         return {
-          id: row.id,
+          ...base,
           kind: content.kind,
           title: editorDraftTitle(content),
+          season: null,
           listKind: list ? content.listKind : null,
           count: (list ? content.items : content.steps).length,
           change: !!(content.proposal ?? (list ? content.base : content.replacesId)),
-          updatedAt: row.updatedAt.toISOString(),
         };
       }),
     };
@@ -80,7 +102,7 @@ export class DraftsService {
     userId: string,
     id: string,
     language: string,
-  ): Promise<ListDraftDetail | RouteDraftDetail> {
+  ): Promise<ListDraftDetail | RouteDraftDetail | RecapDraftDetail> {
     const row = await this.db.editorDraft.findFirst({ where: { id: draftId(id), userId } });
     if (!row) throw new NotFoundException(NOT_FOUND);
     const base = { id: row.id, revision: row.revision, updatedAt: row.updatedAt.toISOString() };
@@ -90,17 +112,20 @@ export class DraftsService {
       const source = await this.source(userId, content.source);
       return { ...base, content: { ...content, source }, titles };
     }
+    if (content.kind === 'RECAP') {
+      const [media] = await this.media(content.mediaId ? [content.mediaId] : [], language);
+      return { ...base, content, media: media ?? null };
+    }
     const ids = [content.goal, ...content.steps].flatMap((step) => (step ? [step.mediaId] : []));
+    return { ...base, content, media: await this.media(ids, language) };
+  }
+  private async media(ids: string[], language: string) {
     const titles = await loadTitles(
       this.db,
-      ids.map((mediaId) => ({ kind: 'media', id: mediaId })),
+      ids.map((id) => ({ kind: 'media', id })),
       language,
     );
-    return {
-      ...base,
-      content,
-      media: [...titles.values()].flatMap((item) => (item.kind === 'media' ? [item.media] : [])),
-    };
+    return [...titles.values()].flatMap((item) => (item.kind === 'media' ? [item.media] : []));
   }
   /** The own list a draft belongs to, unless it was deleted in the meantime. */
   private async source(userId: string, source: ListDraft['source']) {
@@ -166,7 +191,7 @@ class DraftsController {
   @ApiOperation({ summary: 'Own drafts of lists or viewing routes, the latest first' })
   async list(@Req() req: Request, @Query() query: unknown) {
     const userId = await this.user(req);
-    return this.drafts.list(userId, parse(editorDraftQuery, query).kind);
+    return this.drafts.list(userId, parse(editorDraftQuery, query).kind, requestLanguage(req));
   }
   @Get(':id') async detail(@Req() req: Request, @Param('id') id: string) {
     return this.drafts.detail(await this.user(req), id, requestLanguage(req));

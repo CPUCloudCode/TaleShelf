@@ -22,6 +22,7 @@ import {
   sanctionDurations,
   sanctionKindLabels,
   type TicketTargetKind,
+  episodeCode,
   reportKinds,
   type SupportPerson,
   type SupportTicket,
@@ -518,6 +519,33 @@ export class SupportService {
       select: { id: true },
     });
   }
+  /** Confidential report of a published season recap; one per reporter and recap. */
+  async reportRecap(
+    session: AuthSession,
+    recap: { id: string; authorId: string | null; season: number; title: string },
+    body: unknown,
+  ) {
+    const input = parse(reasonInput, body);
+    if (recap.authorId === session.userId)
+      throw new BadRequestException('Du kannst dich nicht selbst melden.');
+    await this.limit(session.userId, 'report');
+    const sourceKey = 'season-recap:' + session.userId + ':' + recap.id;
+    return this.db.supportTicket.upsert({
+      where: { sourceKey },
+      create: {
+        kind: 'REPORT',
+        category: 'SEASON_RECAP',
+        title: ('Staffelrückblick: ' + recap.title).slice(0, 140) + ', Staffel ' + recap.season,
+        body: input.reason,
+        requesterId: session.userId,
+        targetKind: 'SEASON_RECAP',
+        targetId: recap.id,
+        sourceKey,
+      },
+      update: { body: input.reason, status: 'OPEN', version: { increment: 1 } },
+      select: { id: true },
+    });
+  }
   async target(
     kind: TicketTargetKind,
     id: string,
@@ -645,6 +673,23 @@ export class SupportService {
           ? { text: s.note, href: '/u/' + s.user.username + '/shelf?item=' + id }
           : null;
       }
+      case 'SEASON_RECAP': {
+        const r = await this.db.seasonRecap.findUnique({
+          where: { id },
+          select: { text: true, season: true, episode: true, media: { select: { title: true } } },
+        });
+        return r
+          ? {
+              text:
+                r.media.title +
+                ' · ' +
+                episodeCode({ season: r.season, episode: r.episode }) +
+                '\n' +
+                r.text,
+              href: '/recaps/' + id,
+            }
+          : null;
+      }
       case 'IDEA_COMMENT': {
         const c = await this.db.improvementComment.findUnique({
           where: { id },
@@ -694,6 +739,8 @@ export class SupportService {
           (await this.db.shelfItem.findUnique({ where: { id }, select: { userId: true } }))
             ?.userId ?? null
         );
+      case 'SEASON_RECAP':
+        return (await this.db.seasonRecap.findUnique(where))?.authorId ?? null;
       case 'IDEA':
         return (await this.db.improvementIdea.findUnique(where))?.authorId ?? null;
       case 'IDEA_COMMENT':
@@ -859,6 +906,12 @@ export class SupportService {
             break;
           case 'SHELF_NOTE':
             await tx.shelfItem.updateMany({ where, data: { hiddenAt: now } });
+            break;
+          case 'SEASON_RECAP':
+            await tx.seasonRecap.updateMany({
+              where: { ...where, status: 'APPROVED' },
+              data: { status: 'ARCHIVED' },
+            });
             break;
           case 'IDEA_COMMENT':
             await tx.improvementComment.updateMany({ where, data: { hiddenAt: now } });
