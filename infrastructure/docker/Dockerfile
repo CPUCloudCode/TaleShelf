@@ -31,19 +31,19 @@ COPY packages/utils/package.json ./packages/utils/package.json
 RUN --mount=type=cache,id=taleshelf-pnpm,target=/pnpm/store pnpm install --frozen-lockfile --store-dir /pnpm/store
 FROM dependencies AS tooling
 COPY . .
+# API, worker and database share one build. The Next.js apps have their own stages below, so
+# nothing here compiles them a second time.
 FROM tooling AS build
-RUN pnpm db:generate && pnpm build
+RUN pnpm db:generate && pnpm --filter @taleshelf/api... --filter @taleshelf/worker... build
 RUN --mount=type=cache,id=taleshelf-pnpm,target=/pnpm/store pnpm --filter @taleshelf/api deploy --prod --store-dir /pnpm/store /runtime/api && pnpm --filter @taleshelf/worker deploy --prod --store-dir /pnpm/store /runtime/worker && pnpm --filter @taleshelf/database deploy --store-dir /pnpm/store /runtime/database
 RUN node scripts/prune-runtime.mjs /runtime/api /runtime/worker /runtime/database
-FROM tooling AS api-build
-RUN pnpm db:generate && pnpm --filter @taleshelf/api... build
-RUN --mount=type=cache,id=taleshelf-pnpm,target=/pnpm/store pnpm --filter @taleshelf/api deploy --prod --store-dir /pnpm/store /runtime/api
-RUN node scripts/prune-runtime.mjs /runtime/api
 FROM tooling AS web-build
 RUN pnpm --filter @taleshelf/web... build
 FROM tooling AS portal-build
 RUN pnpm --filter @taleshelf/staff... --filter @taleshelf/support... build
 FROM build AS checks
+# The type check needs the route types and next-env.d.ts, but not a finished Next.js build.
+RUN for app in web staff support; do pnpm --filter "@taleshelf/$app" exec next typegen || exit 1; done
 CMD ["pnpm", "test"]
 # Migrations only need the Prisma CLI, the schema and the migration files (~0.3 GB instead of
 # the whole workspace). Database checks and fixture cleanup use the `dbtools` service instead.
@@ -56,8 +56,8 @@ CMD ["node", "node_modules/prisma/build/index.js", "migrate", "deploy", "--confi
 FROM runtime AS api
 ENV NODE_ENV=production
 ENV RELEASES_DIRECTORY=/app/releases
-COPY --from=api-build --chown=65532:65532 /runtime/api /app
-COPY --from=api-build --chown=65532:65532 /app/docs/releases /app/releases
+COPY --from=build --chown=65532:65532 /runtime/api /app
+COPY --from=build --chown=65532:65532 /app/docs/releases /app/releases
 USER 65532:65532
 CMD ["node", "dist/main.js"]
 FROM runtime AS worker
@@ -90,8 +90,8 @@ EXPOSE 3002
 CMD ["node", "apps/support/server.js"]
 FROM runtime AS support-api
 ENV NODE_ENV=production RELEASES_DIRECTORY=/app/releases
-COPY --from=api-build --chown=65532:65532 /runtime/api /app
-COPY --from=api-build --chown=65532:65532 /app/docs/releases /app/releases
+COPY --from=build --chown=65532:65532 /runtime/api /app
+COPY --from=build --chown=65532:65532 /app/docs/releases /app/releases
 USER 65532:65532
 EXPOSE 4001
 CMD ["node", "dist/support-main.js"]
@@ -99,6 +99,6 @@ FROM postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c7
 # Apply available distro fixes; running as postgres needs no root-to-user helper.
 RUN apk upgrade --no-cache && rm -f /usr/local/bin/gosu
 USER postgres
-FROM checks AS test
+FROM build AS test
 RUN pnpm exec playwright install --with-deps chromium
 CMD ["pnpm", "test:e2e"]
