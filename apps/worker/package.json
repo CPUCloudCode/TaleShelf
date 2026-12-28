@@ -16,13 +16,13 @@
     "@taleshelf/database": "workspace:*",
     "@taleshelf/metadata": "workspace:*",
     "@taleshelf/utils": "workspace:*",
-    "bullmq": "6.7.16",
+    "bullmq": "6.9.1",
     "csv-parse": "7.0.3",
     "fflate": "0.8.4",
     "ioredis": "6.2.0",
     "nodemailer": "10.6.7",
     "pino": "10.4.0",
-    "read-excel-file": "9.3.29"
+    "read-excel-file": "9.3.32"
   },
   "devDependencies": {
     "tsx": "4.23.16"
