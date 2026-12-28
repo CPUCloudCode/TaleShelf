@@ -308,7 +308,7 @@ jobs:
             fi
           } > ../APPS.md
           cat ../APPS.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: files/*
       - uses: actions/upload-artifact@v4
