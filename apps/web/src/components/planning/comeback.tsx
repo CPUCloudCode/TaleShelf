@@ -18,6 +18,7 @@ import { useSession } from '../shell/providers';
 import { PosterImage } from '../shared/media/media';
 import { useToast } from '../shared/feedback/toast';
 import { mediaHref } from '../../lib/links';
+import { ComebackRecaps } from '../recaps/recap-view';
 
 /** Days without a dated viewing after which the full re-entry card is shown. */
 const PAUSE_DAYS = 14;
@@ -96,7 +97,8 @@ function EpisodeRefresher({ mediaId, watched }: { mediaId: string; watched: numb
 
 /**
  * "Where was I?" on a series page: last own viewing, the next episode and up to three private
- * notes. A slim prompt while the series runs normally, the full card after a pause.
+ * notes. A slim prompt while the series runs normally, the full card after a pause or when a
+ * finished series goes on.
  */
 export function ComebackCard({
   media,
@@ -125,9 +127,15 @@ export function ComebackCard({
   if (!session.user || !state) return null;
   const { bookmark } = state;
   const running = state.status === 'WATCHING' || state.status === 'REWATCHING';
-  const paused = state.status === 'ON_HOLD' || (running && (state.pausedDays ?? 0) >= PAUSE_DAYS);
+  // Finished once, and a new season has aired since: the moment to remember what happened.
+  const returned = state.status === 'COMPLETED' && !!state.next;
+  const paused =
+    state.status === 'ON_HOLD' ||
+    (running && (state.pausedDays ?? 0) >= PAUSE_DAYS) ||
+    (returned && (state.pausedDays ?? PAUSE_DAYS) >= PAUSE_DAYS);
   // Nothing to get back into: no notes and either no progress or a finished/dropped series.
-  if (!bookmark && (!state.furthest || !(running || state.status === 'ON_HOLD'))) return null;
+  if (!bookmark && (!state.furthest || !(running || returned || state.status === 'ON_HOLD')))
+    return null;
 
   function edit() {
     setDraft({
@@ -303,7 +311,6 @@ export function ComebackCard({
           </div>
         )}
       </dl>
-      {state.furthest && <EpisodeRefresher mediaId={media.id} watched={watched ?? 0} />}
       {bookmark ? (
         <>
           <div className="comeback-notes">
@@ -332,6 +339,12 @@ export function ComebackCard({
         <p className="comeback-empty">
           {t(state.status === 'ON_HOLD' ? 'comeback.promptPaused' : 'comeback.prompt')}
         </p>
+      )}
+      {state.furthest && (
+        <>
+          <ComebackRecaps mediaId={media.id} watched={watched ?? 0} />
+          <EpisodeRefresher mediaId={media.id} watched={watched ?? 0} />
+        </>
       )}
       {dialog}
     </section>

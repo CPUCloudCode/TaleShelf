@@ -116,9 +116,19 @@ export function ReviewHistory({ reviews }: { reviews: ViewingRouteReview[] }) {
   );
 }
 
-function ArchiveButton({ detail }: { detail: ViewingRouteDetail }) {
+/** Takes something published down, with a reason for its author. */
+export function ArchiveButton({
+  title,
+  text,
+  done,
+  send,
+}: {
+  title: string;
+  text: string;
+  done: string;
+  send: (reason: string) => Promise<unknown>;
+}) {
   const { t } = useI18n();
-  const send = useRouteActions(detail.route.id);
   const { busy, run } = useRun();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -130,8 +140,8 @@ function ArchiveButton({ detail }: { detail: ViewingRouteDetail }) {
       <Dialog
         open={open}
         onOpenChange={setOpen}
-        title={t('routes.archiveTitle')}
-        description={t('routes.archiveText')}
+        title={title}
+        description={text}
         size="sm"
         closeLabel={t('common.close')}
       >
@@ -139,9 +149,7 @@ function ArchiveButton({ detail }: { detail: ViewingRouteDetail }) {
           className="party-form"
           onSubmit={(event) => {
             event.preventDefault();
-            void run(() => send('/archive', 'POST', { reason }), t('routes.archived')).then(
-              (ok) => ok && setOpen(false),
-            );
+            void run(() => send(reason), done).then((ok) => ok && setOpen(false));
           }}
         >
           <label className="field">
@@ -376,7 +384,14 @@ export function RoutePage({ id }: { id: string }) {
                 </Link>
               </Button>
             )}
-            {detail.canArchive && <ArchiveButton detail={detail} />}
+            {detail.canArchive && (
+              <ArchiveButton
+                title={t('routes.archiveTitle')}
+                text={t('routes.archiveText')}
+                done={t('routes.archived')}
+                send={(reason) => send('/archive', 'POST', { reason })}
+              />
+            )}
           </div>
         )}
       </header>

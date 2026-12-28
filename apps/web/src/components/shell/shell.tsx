@@ -317,6 +317,7 @@ function Footer() {
         { href: '/parties', key: 'party.nav' },
         { href: '/circles', key: 'circle.nav' },
         { href: '/routes', key: 'route.title' },
+        { href: '/recaps', key: 'recap.title' },
         { href: SAVED_LISTS_HREF, key: 'site.savedLists' },
         { href: '/for-you', key: 'fy.title' },
         { href: '/recommendations', key: 'reco.title' },

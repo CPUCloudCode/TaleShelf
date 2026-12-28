@@ -235,6 +235,8 @@ model User {
   publicListReviews PublicListReview[] @relation("publicListReviewer")
   publicListSaves PublicListSave[]
   editorDrafts EditorDraft[]
+  seasonRecaps SeasonRecap[] @relation("seasonRecapAuthor")
+  seasonRecapReviews SeasonRecapReview[] @relation("seasonRecapReviewer")
 }
 
 /// Viewing route proposed by a member. Moderation approves it like a book proposal; a new version
@@ -295,12 +297,63 @@ model ViewingRouteReview {
   @@index([reviewerId])
 }
 
-/// A list or viewing route somebody has not submitted yet. Private to its author; submitting
+/// What happened in a season, retold by a member. Moderation approves it like a viewing route; one
+/// is published per season and language (partial unique index), the next approved one replaces it.
+model SeasonRecap {
+  id String @id @default(uuid()) @db.Uuid
+  /// Null once the account is gone; unpublished proposals are deleted with it (trigger).
+  authorId String? @db.Uuid
+  mediaId String @db.Uuid
+  season Int
+  /// Last episode the text covers. It only goes to readers who have seen everything up to here.
+  episode Int
+  language String @db.VarChar(2)
+  text String @db.VarChar(1500)
+  /// PENDING | CHANGES_REQUESTED | APPROVED | REJECTED | WITHDRAWN | SUPERSEDED | ARCHIVED
+  status String @default("PENDING") @db.VarChar(20)
+  /// Counts saved states in review; approvals only count for the current one.
+  revision Int @default(1)
+  /// Published version number, set together with `replacesId` on approval.
+  version Int @default(1)
+  replacesId String? @db.Uuid
+  decisionReason String @default("") @db.VarChar(1000)
+  submittedAt DateTime @default(now()) @db.Timestamptz(3)
+  publishedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  author User? @relation("seasonRecapAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  replaces SeasonRecap? @relation("seasonRecapVersions", fields: [replacesId], references: [id], onDelete: SetNull)
+  successors SeasonRecap[] @relation("seasonRecapVersions")
+  reviews SeasonRecapReview[]
+  notifications Notification[]
+  @@index([mediaId, season])
+  @@index([status, submittedAt, id])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([replacesId])
+}
+model SeasonRecapReview {
+  recapId String @db.Uuid
+  reviewerId String @db.Uuid
+  revision Int
+  /// APPROVE | REQUEST_CHANGES | REJECT
+  verdict String @db.VarChar(16)
+  comment String @default("") @db.VarChar(1000)
+  /// Reviewer was an admin at the time (one admin approval suffices).
+  admin Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  recap SeasonRecap @relation(fields: [recapId], references: [id], onDelete: Cascade)
+  reviewer User @relation("seasonRecapReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
+  @@id([recapId, reviewerId, revision])
+  @@index([reviewerId])
+}
+
+/// A list, viewing route or season recap somebody has not submitted yet. Private to its author; submitting
 /// deletes it.
 model EditorDraft {
   id String @id @default(uuid()) @db.Uuid
   userId String @db.Uuid
-  /// LIST | ROUTE
+  /// LIST | ROUTE | RECAP
   kind String @db.VarChar(8)
   /// `EditorDraft` from the contracts, as unfinished as it was left.
   content Json
@@ -1269,6 +1322,7 @@ model Media {
   publicListItems PublicListItem[]
   shelfItems ShelfItem[]
   shelfHistory ShelfHistory[]
+  seasonRecaps SeasonRecap[]
   tmdbSyncItems TmdbSyncItem[]
   traktSyncItems TraktSyncItem[]
   translations MediaTranslation[]
@@ -2027,6 +2081,7 @@ enum NotificationType {
   ROUTE_PROPOSAL
   /// A list proposal of the recipient was published, sent back or rejected, or a list taken down.
   LIST_PROPOSAL
+  RECAP_PROPOSAL
 }
 /// In-app notification. Created by the API only when the recipient keeps that type switched on.
 model Notification {
@@ -2096,6 +2151,9 @@ model Notification {
   /// LIST_PROPOSAL: the proposal, also when its published list was taken down (ARCHIVED).
   listProposalId String? @db.Uuid
   listProposal PublicListProposal? @relation(fields: [listProposalId], references: [id], onDelete: Cascade)
+  /// RECAP_PROPOSAL: the season recap; `proposalEvent` also knows ARCHIVED here.
+  recapId String? @db.Uuid
+  recap SeasonRecap? @relation(fields: [recapId], references: [id], onDelete: Cascade)
   /// COMMUNITY_BAN: BANNED or LIFTED, the end of the ban (null = permanent); the reason is `message`.
   banEvent String? @db.VarChar(8)
   banUntil DateTime? @db.Timestamptz(3)

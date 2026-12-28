@@ -22,6 +22,7 @@ import {
   GitPullRequestArrow,
   Layers,
   ListOrdered,
+  NotebookText,
   ListPlus,
   CalendarClock,
   DoorOpen,
@@ -142,6 +143,7 @@ const typeIcon: Record<NotificationType, typeof Bell> = {
   VERIFICATION: BadgeCheck,
   ROUTE_PROPOSAL: Route,
   LIST_PROPOSAL: ListOrdered,
+  RECAP_PROPOSAL: NotebookText,
 };
 
 /* ---------- one notification ---------- */
@@ -284,32 +286,34 @@ function NotificationRow({
             ? t(('notif.circle.' + item.circle.event) as MessageKey)
             : item.list
               ? t(('notif.list.' + item.list.event) as MessageKey)
-              : item.route
-                ? t(('notif.route.' + item.route.event) as MessageKey)
-                : item.publishedList
-                  ? t(('notif.publishedList.' + item.publishedList.event) as MessageKey)
-                  : item.proposal
-                    ? t(('notif.proposal.' + item.proposal.event) as MessageKey)
-                    : item.party
-                      ? t(
-                          ('notif.party.' +
-                            (item.party.event === 'RESPONSE'
-                              ? 'RESPONSE_' + (item.party.response ?? 'YES')
-                              : item.party.event)) as MessageKey,
-                        )
-                      : item.shared
-                        ? t(('notif.shared.' + item.shared.kind) as MessageKey)
-                        : item.type === 'ACTIVITY_REACTION'
-                          ? item.reactions && item.reactions > 1
-                            ? tp('notif.reactedMany', item.reactions - 1, {
-                                title: item.media?.title ?? '',
-                              })
-                            : t('notif.reacted', { title: item.media?.title ?? '' })
-                          : item.community
-                            ? t(('notif.' + item.type) as MessageKey, {
-                                community: 'c/' + item.community.slug,
-                              })
-                            : t(('notif.' + item.type) as MessageKey)}
+              : item.recap
+                ? t(('notif.recap.' + item.recap.event) as MessageKey)
+                : item.route
+                  ? t(('notif.route.' + item.route.event) as MessageKey)
+                  : item.publishedList
+                    ? t(('notif.publishedList.' + item.publishedList.event) as MessageKey)
+                    : item.proposal
+                      ? t(('notif.proposal.' + item.proposal.event) as MessageKey)
+                      : item.party
+                        ? t(
+                            ('notif.party.' +
+                              (item.party.event === 'RESPONSE'
+                                ? 'RESPONSE_' + (item.party.response ?? 'YES')
+                                : item.party.event)) as MessageKey,
+                          )
+                        : item.shared
+                          ? t(('notif.shared.' + item.shared.kind) as MessageKey)
+                          : item.type === 'ACTIVITY_REACTION'
+                            ? item.reactions && item.reactions > 1
+                              ? tp('notif.reactedMany', item.reactions - 1, {
+                                  title: item.media?.title ?? '',
+                                })
+                              : t('notif.reacted', { title: item.media?.title ?? '' })
+                            : item.community
+                              ? t(('notif.' + item.type) as MessageKey, {
+                                  community: 'c/' + item.community.slug,
+                                })
+                              : t(('notif.' + item.type) as MessageKey)}
         </p>
         {item.party && item.media && (
           <Link
@@ -390,6 +394,11 @@ function NotificationRow({
             onClick={onNavigate}
           >
             {item.publishedList.title}
+          </Link>
+        )}
+        {item.recap && (
+          <Link href={'/recaps/' + item.recap.id} className="notif-target" onClick={onNavigate}>
+            {item.recap.title} · {t('season.label', { number: item.recap.season })}
           </Link>
         )}
         {item.route && (

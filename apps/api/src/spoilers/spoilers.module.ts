@@ -3,7 +3,7 @@ import { Prisma } from '@taleshelf/database';
 import { endedSeriesStatuses as endedStatuses, runningSeriesWhere } from '@taleshelf/contracts';
 import type { EpisodeMark, SpoilerGate } from '@taleshelf/contracts';
 import { DB, type PrismaClient } from '../platform.js';
-import { clearsMark, furthestSeen, type SeenEpisode } from './rules.js';
+import { clearsMark, furthestSeen, reachedIn, type SeenEpisode } from './rules.js';
 
 /** Completed and ended: nothing unseen can follow. A completed running series gets new episodes. */
 const fullySeen = (entry: { status: string | null; media: { productionStatus: string | null } }) =>
@@ -36,7 +36,23 @@ export class SpoilerService {
     });
     // Guests are treated conservatively: everything with a requirement stays withheld.
     if (!viewerId) return requirements.map((item) => gate(item, null));
-    const ids = [...new Set(requirements.map((item) => item.media.id))];
+    const seen = await this.seen(viewerId, [...new Set(requirements.map((item) => item.media.id))]);
+    return requirements.map((item) => {
+      const { episodes, unimported, completed } = seen(item.media.id);
+      return clearsMark(episodes, unimported, item.until, completed)
+        ? null
+        : gate(item, furthestSeen(episodes));
+    });
+  }
+
+  /** Per season of one series: the last episode the viewer has seen without gaps. */
+  async reached(viewerId: string, mediaId: string): Promise<(season: number) => number | null> {
+    const { episodes, unimported, completed } = (await this.seen(viewerId, [mediaId]))(mediaId);
+    return (season) => reachedIn(episodes, unimported, season, completed);
+  }
+
+  /** Regular episodes of some series with what the viewer has seen of them. */
+  private async seen(viewerId: string, ids: string[]) {
     const [episodes, unimported, completed] = await Promise.all([
       this.db.$queryRaw<(SeenEpisode & { mediaId: string })[]>(Prisma.sql`
         SELECT e."mediaId", s.number AS season, e.number AS episode,
@@ -73,11 +89,10 @@ export class SpoilerService {
     for (const row of unimported)
       missing.set(row.mediaId, [...(missing.get(row.mediaId) ?? []), row.number]);
     const done = new Set(completed.map((row) => row.mediaId));
-    return requirements.map((item) => {
-      const list = byMedia.get(item.media.id) ?? [];
-      return clearsMark(list, missing.get(item.media.id) ?? [], item.until, done.has(item.media.id))
-        ? null
-        : gate(item, furthestSeen(list));
+    return (id: string) => ({
+      episodes: byMedia.get(id) ?? [],
+      unimported: missing.get(id) ?? [],
+      completed: done.has(id),
     });
   }
 

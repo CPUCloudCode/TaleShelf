@@ -21,6 +21,7 @@ import { ErrorState } from '../feedback/states';
 const paths = {
   LIST: { editor: '/lists/new', overview: '/lists/mine' },
   ROUTE: { editor: '/routes/new', overview: '/routes?tab=mine' },
+  RECAP: { editor: '/recaps/new', overview: '/recaps' },
 } as const satisfies Record<EditorDraftKind, unknown>;
 const draftHref = ({ kind, id }: Pick<EditorDraftSummary, 'kind' | 'id'>) =>
   paths[kind].editor + '?draft=' + id;
@@ -110,7 +111,14 @@ export function DraftList({ kind }: { kind: EditorDraftKind }) {
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const items = query.data?.items;
   if (!items?.length) return null;
-  const nameOf = (item: EditorDraftSummary) => item.title || t('drafts.untitled');
+  const nameOf = (item: EditorDraftSummary) =>
+    [item.title, item.title && item.season && t('season.label', { number: item.season })]
+      .filter(Boolean)
+      .join(' · ') || t('drafts.untitled');
+  const sizeOf = (item: EditorDraftSummary) =>
+    item.kind === 'RECAP'
+      ? tp('recap.characters', item.count)
+      : tp(item.kind === 'LIST' ? 'common.titles' : 'route.steps', item.count);
   const remove = async (item: EditorDraftSummary) => {
     if (
       !(await confirm({
@@ -137,7 +145,7 @@ export function DraftList({ kind }: { kind: EditorDraftKind }) {
                 <span className="route-card-meta">
                   {[
                     item.listKind && t(`plist.choose.${item.listKind}`),
-                    tp(item.kind === 'LIST' ? 'common.titles' : 'route.steps', item.count),
+                    sizeOf(item),
                     item.change && t('routes.isChange'),
                     f.relative(item.updatedAt),
                   ]

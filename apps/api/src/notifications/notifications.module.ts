@@ -604,6 +604,18 @@ class NotificationsController {
         list: { select: { id: true, name: true } },
         route: { select: { id: true, ...wordingSelect } },
         listProposal: { select: { id: true, listId: true, promotion: true, ...wordingSelect } },
+        recap: {
+          select: {
+            id: true,
+            season: true,
+            media: {
+              select: {
+                title: true,
+                translations: { where: { language }, select: { title: true } },
+              },
+            },
+          },
+        },
         watchEvent: {
           select: {
             id: true,
@@ -715,6 +727,15 @@ class NotificationsController {
                     row.listProposal.promotion && row.proposalEvent === 'PUBLISHED'
                       ? 'PROMOTED'
                       : ((row.proposalEvent ?? 'PUBLISHED') as 'PUBLISHED'),
+                }
+              : null,
+          recap:
+            row.type === 'RECAP_PROPOSAL' && row.recap
+              ? {
+                  id: row.recap.id,
+                  title: row.recap.media.translations[0]?.title || row.recap.media.title,
+                  season: row.recap.season,
+                  event: (row.proposalEvent ?? 'PUBLISHED') as 'PUBLISHED',
                 }
               : null,
           target:

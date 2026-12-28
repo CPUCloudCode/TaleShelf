@@ -1,0 +1,185 @@
+/* Season recaps: reading (series page, "Where was I?"), page and editor. Proposals, status and
+   review share the styles of the viewing routes (routes.css). */
+.recap-text > p {
+  max-width: 68ch;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.recap-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.recap-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.recap-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.recap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.recap-toggle:hover {
+  color: var(--text);
+}
+.recap-toggle svg {
+  transition: transform 0.15s ease;
+}
+.recap-disclosure.is-open > .recap-toggle svg {
+  transform: rotate(180deg);
+}
+.recap-disclosure > div {
+  margin: 4px 0 14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--accent-line);
+}
+.recap-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.recap-note svg {
+  flex: none;
+  color: var(--text-3);
+}
+.season-panel > .recap-disclosure,
+.season-panel > .recap-note {
+  margin: 0 0 14px;
+}
+.comeback-recaps {
+  margin: 18px 0 14px;
+}
+.comeback-recaps > h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.comeback-recaps > .caption {
+  margin: 2px 0 6px;
+}
+
+/* Page */
+.route-page-head h1 a {
+  color: inherit;
+}
+.recap-current {
+  display: grid;
+  gap: 8px;
+}
+.recap-current h2,
+.recaps-page section > h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.recap-current > .field-hint {
+  margin: 0;
+}
+
+/* Overview */
+.recaps-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 26px;
+}
+.recaps-page section {
+  display: grid;
+  gap: 10px;
+}
+.recap-gaps .field-hint {
+  margin: 0;
+}
+.recap-gaps ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recap-gaps a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--text);
+}
+.recap-gaps a:hover {
+  border-color: var(--line-strong);
+}
+.recap-gaps a > span:not(.route-poster) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.recap-gaps strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recap-gaps small,
+.recap-gaps a > svg {
+  color: var(--text-3);
+}
+
+/* Editor */
+.recap-choice {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.recap-choice p {
+  margin: 0;
+}
+.recap-selects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.recap-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.recap-count span:last-child {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .recap-toggle svg {
+    transition: none;
+  }
+}

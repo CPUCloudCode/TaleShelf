@@ -1444,6 +1444,9 @@ export function ReviewModeration() {
           <Link href="/moderation/lists" className="text-link">
             {t('plist.mod.title')}
           </Link>
+          <Link href="/moderation/recaps" className="text-link">
+            {t('recap.mod.title')}
+          </Link>
         </p>
       )}
       {!loading && !allowed ? (

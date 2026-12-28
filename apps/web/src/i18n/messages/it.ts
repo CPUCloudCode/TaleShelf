@@ -72,6 +72,7 @@ import { privacyMessages } from './privacy';
 import { favoritesMessages } from './favorites';
 import { milestoneMessages } from './milestones';
 import { auraMessages } from './aura';
+import { seasonRecapMessages } from './season-recaps';
 import { viewingRouteMessages } from './viewing-routes';
 import { shelfMessages } from './shelf';
 import { draftMessages } from './drafts';
@@ -199,6 +200,7 @@ export const it: Messages = {
   ...milestoneMessages.it,
   ...auraMessages.it,
   ...viewingRouteMessages.it,
+  ...seasonRecapMessages.it,
   ...shelfMessages.it,
   ...draftMessages.it,
   ...publishedListMessages.it,

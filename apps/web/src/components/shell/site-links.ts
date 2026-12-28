@@ -16,6 +16,7 @@ import {
   Map,
   MessageSquareText,
   MessagesSquare,
+  NotebookText,
   PartyPopper,
   Route,
   ScrollText,
@@ -78,6 +79,7 @@ export const siteLinks = {
     { href: '/profile/diary', key: 'nav.diary', icon: ScrollText, account: true },
     { href: '/profile/stats', key: 'nav.stats', icon: ChartNoAxesColumn, account: true },
     { href: '/recommendations', key: 'reco.title', icon: Gift, account: true },
+    { href: '/recaps', key: 'recap.title', icon: NotebookText, account: true },
   ],
   together: [
     community,

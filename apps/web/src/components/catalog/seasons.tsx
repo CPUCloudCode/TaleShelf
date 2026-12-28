@@ -21,6 +21,7 @@ import { ErrorState, EmptyState } from '../shared/feedback/states';
 import { useConfirm } from '../shared/feedback/confirm';
 import { useToast } from '../shared/feedback/toast';
 import { useRevealed } from '../reviews/spoiler-gate';
+import { SeasonRecapNote } from '../recaps/recap-view';
 
 export function Seasons({
   media,
@@ -281,6 +282,14 @@ function SeasonPanel({
         )}
       </div>
       {season.overview && <p className="season-overview">{season.overview}</p>}
+      {signedIn && season.number > 0 && (
+        <SeasonRecapNote
+          mediaId={mediaId}
+          season={season.number}
+          watched={watched.size}
+          finished={allAiredSeen}
+        />
+      )}
       {season.episodes.some((episode) => episode.shielded) && (
         <p className="notice episode-shield-note">
           <EyeOff size={15} aria-hidden="true" />

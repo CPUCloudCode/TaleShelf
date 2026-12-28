@@ -9,6 +9,7 @@ import {
   type PublishedListKind,
   type PublishedListTitle,
 } from './public-lists.js';
+import { SEASON_RECAP_LIMITS } from './season-recaps.js';
 import {
   VIEWING_ROUTE_LIMITS,
   viewingRouteGoalInput,
@@ -18,11 +19,11 @@ import {
 import { WORDING_LIMITS, wordingLanguage } from './wording.js';
 
 /**
- * Unfinished lists and viewing routes, saved to go on later. Only their author sees them. A draft
+ * Unfinished lists, viewing routes and season recaps, saved to go on later. Only their author sees them. A draft
  * may lack everything a proposal needs, but holds nothing larger than one could. Submitting it
  * checks the content as usual and deletes the draft.
  */
-export const editorDraftKinds = ['LIST', 'ROUTE'] as const;
+export const editorDraftKinds = ['LIST', 'ROUTE', 'RECAP'] as const;
 export type EditorDraftKind = (typeof editorDraftKinds)[number];
 /** Per member and kind. */
 export const EDITOR_DRAFT_LIMIT = 30;
@@ -91,7 +92,20 @@ export const routeDraft = z
   })
   .strict();
 export type RouteDraft = z.infer<typeof routeDraft>;
-export const editorDraft = z.discriminatedUnion('kind', [listDraft, routeDraft]);
+export const recapDraft = z
+  .object({
+    kind: z.literal('RECAP'),
+    /** Nothing has to be chosen yet. */
+    mediaId: z.uuid().nullable(),
+    season: z.number().int().min(1).max(999).nullable(),
+    episode: z.number().int().min(1).max(9999).nullable(),
+    language: wordingLanguage,
+    text: text(SEASON_RECAP_LIMITS.maxText).default(''),
+    proposal,
+  })
+  .strict();
+export type RecapDraft = z.infer<typeof recapDraft>;
+export const editorDraft = z.discriminatedUnion('kind', [listDraft, routeDraft, recapDraft]);
 export type EditorDraft = z.infer<typeof editorDraft>;
 export const editorDraftCreateInput = z.object({ content: editorDraft }).strict();
 /** `revision` keeps a second tab or device from replacing newer work unnoticed. */
@@ -101,7 +115,10 @@ export const editorDraftUpdateInput = z
 export const editorDraftQuery = z.object({ kind: z.enum(editorDraftKinds) }).strict();
 
 /** The name so far: the original language first, then any other; empty while there is none. */
-export function editorDraftTitle({ language, texts }: Pick<EditorDraft, 'language' | 'texts'>) {
+export function editorDraftTitle({
+  language,
+  texts,
+}: Pick<ListDraft | RouteDraft, 'language' | 'texts'>) {
   return (
     [texts[language], ...Object.values(texts)].map((item) => item?.title.trim()).find(Boolean) ?? ''
   );
@@ -110,11 +127,13 @@ export function editorDraftTitle({ language, texts }: Pick<EditorDraft, 'languag
 export interface EditorDraftSummary {
   id: string;
   kind: EditorDraftKind;
-  /** Empty while the draft has no name. */
+  /** Empty while the draft has no name; the series for recaps. */
   title: string;
-  /** Null for routes. */
+  /** Only for recaps with a chosen season. */
+  season: number | null;
+  /** Only for lists. */
   listKind: PublishedListKind | null;
-  /** Titles of the list or steps of the route. */
+  /** Titles of the list or steps of the route; characters of a recap. */
   count: number;
   /** It changes something that is published or in review. */
   change: boolean;
@@ -136,4 +155,9 @@ export interface RouteDraftDetail extends EditorDraftBase {
   content: RouteDraft;
   /** Goal and steps; those gone from the catalog are missing. */
   media: ViewingRouteMedia[];
+}
+export interface RecapDraftDetail extends EditorDraftBase {
+  content: RecapDraft;
+  /** Null while no series is chosen or when it is gone from the catalog. */
+  media: ViewingRouteMedia | null;
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 export * from './wording.js';
+export * from './season-recaps.js';
 export * from './viewing-routes.js';
 export * from './public-lists.js';
 export * from './drafts.js';
@@ -697,6 +698,7 @@ export const notificationTypes = [
   'VERIFICATION',
   'ROUTE_PROPOSAL',
   'LIST_PROPOSAL',
+  'RECAP_PROPOSAL',
 ] as const;
 /** Types delivered in the app only (no e-mail). */
 export const appOnlyNotificationTypes: readonly NotificationType[] = [
@@ -715,6 +717,7 @@ export const appOnlyNotificationTypes: readonly NotificationType[] = [
   'VERIFICATION',
   'ROUTE_PROPOSAL',
   'LIST_PROPOSAL',
+  'RECAP_PROPOSAL',
 ];
 export type NotificationType = (typeof notificationTypes)[number];
 const notificationChannels = z.object({ app: z.boolean(), email: z.boolean() }).strict();
@@ -742,6 +745,7 @@ export const notificationSettings = z
     VERIFICATION: notificationChannels,
     ROUTE_PROPOSAL: notificationChannels,
     LIST_PROPOSAL: notificationChannels,
+    RECAP_PROPOSAL: notificationChannels,
   })
   .strict();
 export const notificationChannelSettings = notificationChannels;
@@ -771,6 +775,7 @@ export const defaultNotificationSettings: NotificationSettings = {
   VERIFICATION: { app: true, email: false },
   ROUTE_PROPOSAL: { app: true, email: false },
   LIST_PROPOSAL: { app: true, email: false },
+  RECAP_PROPOSAL: { app: true, email: false },
 };
 /** Sharing a title, a community or a profile with friends inside Taleshelf. */
 export const shareKinds = ['media', 'community', 'user'] as const;
@@ -911,6 +916,14 @@ export interface NotificationItem {
     title: string;
     /** PROMOTED: the own list became an official one. */
     event: 'PUBLISHED' | 'PROMOTED' | 'CHANGES_REQUESTED' | 'REJECTED' | 'ARCHIVED';
+  } | null;
+  /** RECAP_PROPOSAL: a season recap of the recipient was decided on, or taken down later. */
+  recap: {
+    id: string;
+    /** Name of the series. */
+    title: string;
+    season: number;
+    event: 'PUBLISHED' | 'CHANGES_REQUESTED' | 'REJECTED' | 'ARCHIVED';
   } | null;
   /** WATCH_CIRCLE: an invitation to a circle, or someone accepted one. */
   /** PROGRESS: a member moved a series the circle follows on (`media` names it). */
@@ -1768,6 +1781,7 @@ export const auraSources = {
   contributions: { group: 'create', points: 10, cap: 250 },
   routes: { group: 'create', points: 25, cap: 100 },
   publishedLists: { group: 'create', points: 20, cap: 100 },
+  recaps: { group: 'create', points: 15, cap: 100 },
   reviewLikes: { group: 'resonance', points: 5, cap: null },
   upvotes: { group: 'resonance', points: 3, cap: null },
   commentVotes: { group: 'resonance', points: 2, cap: null },
