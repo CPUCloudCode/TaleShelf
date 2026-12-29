@@ -184,6 +184,8 @@ test('the edit page keeps a private draft, shows changes and a preview, and goes
   const moderator = await member(browser, request, true);
   const admin = await member(browser, request, 'admin');
   const title = 'E2E Quellenbuch ' + randomBytes(3).toString('hex');
+  // Her page lists only so many works: books of earlier runs must not push this one out.
+  const writer = 'Erika Testerin ' + title.slice(-6);
   const supportOrigin = process.env.SUPPORT_ORIGIN ?? 'http://localhost:4185';
   expect(['localhost', '127.0.0.1']).toContain(new URL(supportOrigin).hostname);
   const description =
@@ -199,7 +201,7 @@ test('the edit page keeps a private draft, shows changes and a preview, and goes
           fields: {
             title,
             description: 'Testbuch für die Bearbeiten-Seite.',
-            authors: ['Erika Testerin'],
+            authors: [writer],
             subjects: [],
             firstPublishedYear: 2021,
             coverId: null,
@@ -438,7 +440,7 @@ test('the edit page keeps a private draft, shows changes and a preview, and goes
       'Admin-Freigabe nach Korrektur.',
     );
     await page.goto('/books/' + bookId);
-    await page.locator('.book-authors').getByRole('link', { name: 'Erika Testerin' }).click();
+    await page.locator('.book-authors').getByRole('link', { name: writer }).click();
     await expect(page).toHaveURL(/\/books\/authors\//);
     await expect(page.locator('.author-works')).toContainText(title);
     // Authors can be favourites and appear on the favourites tab.
@@ -446,7 +448,7 @@ test('the edit page keeps a private draft, shows changes and a preview, and goes
     await expect(page.locator('.favorite-button.is-on')).toBeVisible();
     await page.goto('/u/' + author.username + '/favorites');
     await expect(page.locator('#fav-authors')).toBeVisible();
-    await expect(page.locator('.entity-tile').filter({ hasText: 'Erika Testerin' })).toBeVisible();
+    await expect(page.locator('.entity-tile').filter({ hasText: writer })).toBeVisible();
     // The book page hides the inline spoiler until it is clicked.
     await page.goto('/books/' + bookId);
     await page.getByRole('button', { name: /^Charaktere/ }).click();
