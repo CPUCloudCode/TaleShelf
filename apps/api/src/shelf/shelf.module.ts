@@ -159,6 +159,7 @@ export class ShelfService {
         return [
           {
             id: row.id,
+            place: row.place,
             title,
             note,
             spoiler: row.spoiler && note !== '',
@@ -167,6 +168,8 @@ export class ShelfService {
           },
         ];
       });
+      // Others learn nothing about gaps: one of them may be a title they are not meant to see.
+      if (!isSelf) items.forEach((item, index) => (item.place = index));
       return { kind, items, restricted };
     });
     return {
@@ -196,7 +199,7 @@ export class ShelfService {
       await this.remember(tx, userId, kind, leavingShelf(before, ids));
       await tx.shelfItem.deleteMany({ where });
       await tx.shelfItem.createMany({
-        data: items.map(({ id, note, spoiler }, place) => {
+        data: items.map(({ id, place, note, spoiler }) => {
           const row = before.get(id);
           return {
             ...(row ? { id: row.id, createdAt: row.createdAt, hiddenAt: row.hiddenAt } : {}),

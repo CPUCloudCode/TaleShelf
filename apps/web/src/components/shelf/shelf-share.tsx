@@ -18,6 +18,10 @@ const W = 1080;
 const PAD = 84;
 const TOP = 216;
 const BOTTOM = 116;
+/** Name of a board above its titles, and the board below them. */
+const FRAME = 116;
+const GAP = 20;
+const COVER = Math.floor((W - PAD * 2 - GAP * (SHELF_PLACES - 1)) / SHELF_PLACES);
 
 /** Wall, top and front edge of the board per design; flat versions of `shelf-styles.css`. */
 const materials: Record<ShelfStyle, { wall: [string, string]; top: string; front: string }> = {
@@ -75,8 +79,8 @@ async function drawShelf(
   boards: { name: string; titles: PublishedListTitle[] }[],
 ) {
   const covers = await Promise.all(boards.map(({ titles }) => Promise.all(titles.map(loadCover))));
-  // One board would get lost on the tall picture.
-  const H = boards.length > 1 ? 1350 : W;
+  // As tall as the boards need with covers that fill the width; three get slightly smaller ones.
+  const H = Math.min(1350, TOP + BOTTOM + boards.length * (COVER * 1.5 + FRAME));
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -93,15 +97,10 @@ async function drawShelf(
   ctx.fillText(ellipsis(ctx, data.heading, W - PAD * 2), PAD, 140);
 
   const row = (H - TOP - BOTTOM) / boards.length;
-  // Two or three boards fill the height; a single one is limited by the width of four covers.
-  const gap = 28;
-  const width = Math.min(
-    (W - PAD * 2 - gap * (SHELF_PLACES - 1)) / SHELF_PLACES,
-    (row - 116) / 1.5,
-  );
+  const width = Math.min(COVER, (row - FRAME) / 1.5);
   const height = width * 1.5;
   boards.forEach(({ name, titles }, index) => {
-    const base = TOP + row * index + (row - 116 - height) / 2 + 50 + height;
+    const base = TOP + row * index + (row - FRAME - height) / 2 + 50 + height;
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.font = `600 28px ${font}`;
     ctx.fillText(name, PAD, base - height - 20);

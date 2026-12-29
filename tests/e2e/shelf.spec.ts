@@ -8,7 +8,7 @@ test.afterAll(({ request }) => removeSubjects(request));
 
 const support = process.env.SUPPORT_ORIGIN ?? 'http://localhost:4185';
 const pick = async (page: Page, title: string) => {
-  const dialog = page.getByRole('dialog', { name: 'Deine vier Filme' });
+  const dialog = page.getByRole('dialog', { name: 'Deine fünf Filme' });
   await dialog.getByRole('searchbox').fill(title);
   await expect(dialog.getByRole('heading', { name: 'Treffer' })).toBeVisible();
   await dialog
@@ -27,7 +27,7 @@ const noSidewaysScroll = (page: Page) =>
     .toBeLessThanOrEqual(0);
 
 test(
-  'the shelf holds four titles that others take out, turn over and report',
+  'the shelf holds five titles that others take out, turn over and report',
   { tag: '@tmdb' },
   async ({ browser, request }) => {
     test.setTimeout(240000);
@@ -54,9 +54,10 @@ test(
           (film) =>
             film.posterPath && catalog.filter(({ title }) => title === film.title).length < 2,
         )
-        .slice(0, 5);
-      expect(films).toHaveLength(5);
-      const [first, second, third, fourth, fifth] = films as [
+        .slice(0, 6);
+      expect(films).toHaveLength(6);
+      const [first, second, third, fourth, fifth, sixth] = films as [
+        MediaCard,
         MediaCard,
         MediaCard,
         MediaCard,
@@ -70,38 +71,47 @@ test(
         });
       expect((await track(first, { favorite: true, rating: 90 })).ok()).toBe(true);
 
-      // Favourites are the first suggestions; others already see three titles.
+      // Favourites are the first suggestions; others already see four titles.
       await page.goto(address);
       await expect(page.locator('.profile-tabs a').nth(1)).toHaveText('Shelf');
       const board = page.getByRole('region', { name: 'Shelf: Filme' });
       await board.getByRole('button', { name: 'Filme bearbeiten' }).click();
-      const editor = page.getByRole('dialog', { name: 'Deine vier Filme' });
+      const editor = page.getByRole('dialog', { name: 'Deine fünf Filme' });
       await editor.getByRole('button', { name: first.title + ' auswählen', exact: true }).click();
       await pick(page, second.title);
       await pick(page, third.title);
+      await pick(page, fourth.title);
       await editor.getByRole('button', { name: 'Speichern' }).click();
       await expect(page.getByText('Gespeichert. Noch 1 Platz frei.')).toBeVisible();
-      await expect(board.getByRole('button', { name: /vom Shelf nehmen/ })).toHaveCount(3);
+      await expect(board.getByRole('button', { name: /vom Shelf nehmen/ })).toHaveCount(4);
       await visitor.page.goto(address);
       await expect(
         visitor.page.locator('.shelf-spot').getByRole('button', { name: /vom Shelf nehmen/ }),
-      ).toHaveCount(3);
+      ).toHaveCount(4);
       // Free places and empty boards are only for the owner.
-      await expect(visitor.page.locator('.shelf-spot')).toHaveCount(3);
+      await expect(visitor.page.locator('.shelf-spot')).toHaveCount(4);
       await expect(visitor.page.getByRole('region', { name: /^Shelf:/ })).toHaveCount(1);
-      await visitor.page.screenshot({ path: 'test-results/shelf-three.png' });
+      await visitor.page.screenshot({ path: 'test-results/shelf-four.png' });
 
-      // The fourth completes the board, and its text follows right away.
-      await board.getByRole('button', { name: 'Freier Platz: Titel auswählen' }).click();
-      await pick(page, fourth.title);
-      await editor.getByLabel('Warum steht ' + fourth.title).fill('Weil am Ende alles gut wird.');
-      await editor.getByLabel('Enthält Spoiler').check();
-      // A fifth one only comes in for another.
-      await editor.getByRole('button', { name: 'Titel austauschen' }).click();
+      // The fifth completes the board, and its text follows right away.
+      await board.getByRole('button', { name: 'Platz 5 ist frei: Titel auswählen' }).click();
       await pick(page, fifth.title);
-      await expect(editor.getByText('Wer muss für ' + fifth.title + ' gehen?')).toBeVisible();
+      await editor.getByLabel('Warum steht ' + fifth.title).fill('Weil am Ende alles gut wird.');
+      await editor.getByLabel('Enthält Spoiler').check();
+      // Another title comes in exactly where one is exchanged or taken away.
+      const slots = editor.locator('.shelf-slots').getByRole('button');
+      const chosen = (title: string) =>
+        editor
+          .locator('.shelf-slots')
+          .getByRole('button', { name: title + ' auswählen', exact: true });
+      await chosen(second.title).click();
+      await editor.getByRole('button', { name: 'Titel austauschen' }).click();
+      await expect(
+        editor.getByText('Was kommt an die Stelle von ' + second.title + '?'),
+      ).toBeVisible();
       await page.screenshot({ path: 'test-results/shelf-swap.png' });
-      await editor.getByRole('button', { name: second.title + ' weicht' }).click();
+      await pick(page, sixth.title);
+      await expect(slots.nth(1)).toHaveAccessibleName(sixth.title + ' auswählen');
       // Leaving with changes asks first.
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Weiter bearbeiten' }).click();
@@ -111,9 +121,74 @@ test(
         boards.map(({ items }) =>
           items.map(({ title }) => (title.kind === 'media' ? title.media.title : title.book.title)),
         );
-      const order = [first.title, fifth.title, third.title, fourth.title];
+      const order = [first.title, sixth.title, third.title, fourth.title, fifth.title];
       expect(titles(await boardsFor(visitor))).toEqual([order]);
       await page.screenshot({ path: 'test-results/shelf-own.png', fullPage: true });
+
+      // What leaves keeps its gap, also after saving; for others the rest stands together.
+      const gap = (place: number) =>
+        board.getByRole('button', { name: 'Platz ' + place + ' ist frei: Titel auswählen' });
+      const placesFor = async (who: typeof owner) =>
+        (await boardsFor(who))[0]!.items.map(({ place }) => place);
+      const note = { note: 'Weil am Ende alles gut wird.', spoiler: true };
+      await board.getByRole('button', { name: 'Filme bearbeiten' }).click();
+      for (const place of [1, 3]) {
+        await slots.nth(place).click();
+        await editor.getByRole('button', { name: 'Vom Shelf nehmen' }).click();
+        await expect(slots.nth(place)).toHaveAccessibleName(
+          'Platz ' + (place + 1) + ' ist frei: Titel auswählen',
+        );
+        await expect(slots.nth(place)).toHaveAttribute('aria-pressed', 'true');
+      }
+      await page.screenshot({ path: 'test-results/shelf-gaps-editor.png' });
+      await editor.getByRole('button', { name: 'Speichern' }).click();
+      await expect(gap(2)).toBeVisible();
+      await expect(gap(4)).toBeVisible();
+      expect(await placesFor(owner)).toEqual([0, 2, 4]);
+      expect(await placesFor(visitor)).toEqual([0, 1, 2]);
+      await page.screenshot({ path: 'test-results/shelf-gaps-own.png', fullPage: true });
+      await visitor.page.reload();
+      await expect(visitor.page.locator('.shelf-spot')).toHaveCount(3);
+      await expect(visitor.page.locator('.shelf-spot.is-free')).toHaveCount(0);
+      await visitor.page.screenshot({ path: 'test-results/shelf-gaps-visitor.png' });
+      for (const [who, name] of [
+        [owner, 'own'],
+        [visitor, 'visitor'],
+      ] as const) {
+        const size = who.page.viewportSize()!;
+        await who.page.goto('/u/' + owner.username);
+        const small = who.page.locator('.shelf-preview');
+        await expect(small.getByRole('listitem')).toHaveCount(3);
+        // Three titles stand together in the middle of the board, on wide and narrow screens.
+        const offCentre = () =>
+          small.locator('.shelf-preview-boards').evaluate((boards) => {
+            const side = (node: Element) => node.getBoundingClientRect();
+            const covers = [...boards.querySelectorAll('li')].map(side);
+            const board = side(boards);
+            return Math.abs(covers[0]!.left - board.left - (board.right - covers[2]!.right));
+          });
+        expect(await offCentre()).toBeLessThan(2);
+        await small.screenshot({ path: `test-results/shelf-gaps-preview-${name}.png` });
+        await who.page.setViewportSize({ width: 393, height: 852 });
+        expect(await offCentre()).toBeLessThan(2);
+        await small.screenshot({ path: `test-results/shelf-gaps-preview-${name}-phone.png` });
+        await who.page.goto(address);
+        await expect(who.page.locator('.shelf-spot').first()).toBeVisible();
+        await noSidewaysScroll(who.page);
+        await who.page.screenshot({ path: `test-results/shelf-gaps-${name}-phone.png` });
+        await who.page.setViewportSize(size);
+      }
+      // The gap that is clicked is the one that gets filled, not the first.
+      await gap(4).click();
+      await expect(slots.nth(3)).toHaveAttribute('aria-pressed', 'true');
+      await pick(page, fourth.title);
+      await expect(slots.nth(3)).toHaveAccessibleName(fourth.title + ' auswählen');
+      await expect(slots.nth(1)).toHaveAttribute('aria-pressed', 'true');
+      await pick(page, sixth.title);
+      await editor.getByRole('button', { name: 'Speichern' }).click();
+      await expect(gap(2)).toHaveCount(0);
+      expect(titles(await boardsFor(visitor))).toEqual([order]);
+      expect((await boardsFor(owner))[0]!.items[4]).toMatchObject(note);
 
       // The cover takes a title off the shelf, the name below it leads to its page.
       const label = board.getByRole('link', { name: first.title });
@@ -126,10 +201,13 @@ test(
       await page.goBack();
       await expect(label).toBeVisible();
 
-      // The server keeps to four, to the right kind and to one place per title.
+      // The server keeps to five, to the right kind and to one place per title.
       const ids = films.map(({ id }) => ({ id }));
       expect((await put('MOVIE', ids)).status()).toBe(400);
       expect((await put('MOVIE', [ids[0]!, ids[0]!])).status()).toBe(400);
+      const same = ids.slice(0, 2).map((item) => ({ ...item, place: 1 }));
+      expect((await put('MOVIE', same)).status()).toBe(400);
+      expect((await put('MOVIE', [{ ...ids[0]!, place: 5 }])).status()).toBe(400);
       expect((await put('TV', ids.slice(0, 1))).status()).toBe(404);
       expect((await put('GAME', [])).status()).toBe(400);
       expect(
@@ -142,7 +220,7 @@ test(
       const preview = reader.locator('.shelf-preview');
       await expect(preview.getByRole('link', { name: first.title })).toBeVisible();
       await preview.screenshot({ path: 'test-results/shelf-preview.png' });
-      // On a phone, four covers fill the board to the same margin on both sides, in every design.
+      // On a phone, five covers fill the board to the same margin on both sides, in every design.
       const desktop = reader.viewportSize()!;
       await reader.setViewportSize({ width: 393, height: 852 });
       for (const style of ['glow', 'wood', 'glass', 'retro', 'cinema']) {
@@ -153,10 +231,10 @@ test(
           return [
             covers.length,
             Math.round(side(covers[0]!).left - side(row).left),
-            Math.round(side(row).right - side(covers[3]!).right),
+            Math.round(side(row).right - side(covers[4]!).right),
           ];
         }, style);
-        expect(margins, style).toEqual([4, 14, 14]);
+        expect(margins, style).toEqual([5, 14, 14]);
       }
       await preview.screenshot({ path: 'test-results/shelf-preview-phone.png' });
       await reader.setViewportSize(desktop);
@@ -176,10 +254,10 @@ test(
       await expect(stage(first.title).getByRole('link', { name: 'Zur Titelseite' })).toBeVisible();
       // Keys go through the board, in a circle.
       await reader.keyboard.press('ArrowLeft');
-      await expect(stage(fourth.title)).toBeVisible();
+      await expect(stage(fifth.title)).toBeVisible();
       await expect(turn).toHaveAttribute('aria-pressed', 'false');
       await reader.locator('.shelf-look').click();
-      await expect(stage(fourth.title).getByText('Der Text enthält Spoiler.')).toBeVisible();
+      await expect(stage(fifth.title).getByText('Der Text enthält Spoiler.')).toBeVisible();
       await expect(reader.getByText('Weil am Ende alles gut wird.')).toHaveCount(0);
       await reader.waitForTimeout(800);
       await reader.locator('.shelf-note-spoiler').getByRole('button').click();
@@ -187,16 +265,16 @@ test(
       await reader.screenshot({ path: 'test-results/shelf-back.png' });
 
       // A report goes to the moderation, which hides the text and leaves the title.
-      await stage(fourth.title).getByRole('button', { name: 'Text melden' }).click();
+      await stage(fifth.title).getByRole('button', { name: 'Text melden' }).click();
       const report = reader.getByRole('dialog', { name: 'Inhalt melden' });
       await report.getByRole('radio').first().check();
       await report.getByRole('button', { name: 'Meldung senden' }).click();
       await expect(reader.getByText('Danke! Die Moderation prüft deine Meldung.')).toBeVisible();
       await reader.keyboard.press('Escape');
-      await expect(stage(fourth.title)).toHaveCount(0);
+      await expect(stage(fifth.title)).toHaveCount(0);
       // Back on the board, the focus is at the title that was in hand.
       await expect(
-        reader.getByRole('button', { name: fourth.title + ' vom Shelf nehmen, mit Text' }),
+        reader.getByRole('button', { name: fifth.title + ' vom Shelf nehmen, mit Text' }),
       ).toBeFocused();
       const ticket = (
         await reader.request.get(support + '/api/support/tickets').then((r) => r.json())
@@ -226,16 +304,16 @@ test(
         },
       );
       expect(resolved.ok(), await resolved.text()).toBe(true);
-      expect((await boardsFor(visitor))[0]!.items[3]).toMatchObject({ note: '', spoiler: false });
-      expect((await boardsFor(owner))[0]!.items[3]).toMatchObject({ noteHidden: true });
+      expect((await boardsFor(visitor))[0]!.items[4]).toMatchObject({ note: '', spoiler: false });
+      expect((await boardsFor(owner))[0]!.items[4]).toMatchObject({ noteHidden: true });
 
-      // Phone: four in a row, and swiping takes the next one.
+      // Phone: five in a row, and swiping takes the next one.
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(address);
-      await expect(board.getByRole('button', { name: /vom Shelf nehmen/ })).toHaveCount(4);
+      await expect(board.getByRole('button', { name: /vom Shelf nehmen/ })).toHaveCount(5);
       await noSidewaysScroll(page);
       await page.screenshot({ path: 'test-results/shelf-phone.png', fullPage: true });
-      await board.getByRole('button', { name: fourth.title + ' vom Shelf' }).click();
+      await board.getByRole('button', { name: fifth.title + ' vom Shelf' }).click();
       await page.getByRole('button', { name: 'Umdrehen' }).click();
       await expect(page.getByText('Die Moderation hat diesen Text ausgeblendet.')).toBeVisible();
       await page.waitForTimeout(800);
@@ -253,17 +331,17 @@ test(
         await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       };
       await swipe(120, 300);
-      await expect(hand(third.title)).toBeVisible();
-      await swipe(300, 120);
       await expect(hand(fourth.title)).toBeVisible();
+      await swipe(300, 120);
+      await expect(hand(fifth.title)).toBeVisible();
       // Without motion it only fades, and still goes back.
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.keyboard.press('Escape');
-      await expect(hand(fourth.title)).toHaveCount(0);
-      await board.getByRole('button', { name: fourth.title + ' vom Shelf' }).click();
+      await expect(hand(fifth.title)).toHaveCount(0);
+      await board.getByRole('button', { name: fifth.title + ' vom Shelf' }).click();
       await page.getByRole('button', { name: 'Umdrehen' }).click();
       await page.getByRole('button', { name: 'Text ändern' }).click();
-      await expect(editor.getByLabel('Warum steht ' + fourth.title)).toBeVisible();
+      await expect(editor.getByLabel('Warum steht ' + fifth.title)).toBeVisible();
       await editor.getByRole('button', { name: 'Schließen' }).first().click();
 
       // A title that is private in the library is only missing for others.
@@ -308,7 +386,7 @@ test(
       await expect(image).toBeVisible({ timeout: 20000 });
       expect(
         await image.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]),
-      ).toEqual([1080, 1080]);
+      ).toEqual([1080, 697]);
       // Every place shows its cover: none has the plain color that stands in for a missing one.
       expect(
         await image.evaluate((img: HTMLImageElement) => {
@@ -316,12 +394,12 @@ test(
           [canvas.width, canvas.height] = [img.naturalWidth, img.naturalHeight];
           const ctx = canvas.getContext('2d')!;
           ctx.drawImage(img, 0, 0);
-          return [0, 1, 2, 3].map((place) => {
-            const { data } = ctx.getImageData(84 + 103 + 235 * place, 600, 1, 100);
+          return [0, 1, 2, 3, 4].map((place) => {
+            const { data } = ctx.getImageData(84 + 83 + 186 * place, 340, 1, 100);
             return Array.from({ length: 100 }, (_, row) => data[row * 4]!).some((r) => r !== 43);
           });
         }),
-      ).toEqual([true, true, true, true]);
+      ).toEqual([true, true, true, true, true]);
       const download = page.waitForEvent('download');
       await picture.getByRole('link', { name: 'Bild speichern' }).click();
       await (await download).saveAs('test-results/shelf-picture.png');
@@ -346,7 +424,7 @@ test(
       const duel = reader.getByRole('region', { name: 'Eure Shelfs' });
       await expect(duel).toContainText('1 Titel steht auf beiden');
       await expect(duel.locator('.is-shared')).toHaveCount(2);
-      await expect(duel.getByRole('listitem')).toHaveCount(6);
+      await expect(duel.getByRole('listitem')).toHaveCount(7);
       await duel.screenshot({ path: 'test-results/shelf-duel.png' });
 
       // The shelf follows the visibility of the favourites.
@@ -365,3 +443,66 @@ test(
     }
   },
 );
+
+test('a book cover that does not load at once still gets its place', async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(90000);
+  const owner = await member(browser, request);
+  const { page } = owner;
+  const cover = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`;
+  const book = (n: number, title: string) => ({
+    id: '00000000-0000-4000-8000-00000000000' + n,
+    place: n - 1,
+    title: {
+      kind: 'book',
+      book: {
+        id: '00000000-0000-4000-9000-00000000000' + n,
+        title,
+        authors: ['Autor'],
+        coverUrl: cover(n),
+        year: 1897,
+      },
+    },
+    note: '',
+    spoiler: false,
+    noteHidden: false,
+    rating: null,
+  });
+  await page.route('**/api/users/*/shelf', (route) =>
+    route.fulfill({
+      json: {
+        audience: null,
+        boards: [
+          {
+            kind: 'BOOK',
+            restricted: [],
+            items: [book(1, 'Andere Größe'), book(2, 'Zweiter Versuch'), book(3, 'Ohne Bild')],
+          },
+        ],
+      },
+    }),
+  );
+  const image = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  // The first has no large file, the second server is away for a moment, the third for good.
+  let away = true;
+  await page.route('https://covers.openlibrary.org/**', (route) => {
+    const [, id, size] = /id\/(\d)-([SML])/.exec(route.request().url())!;
+    return (id === '1' && size === 'M') || (id === '2' && !away)
+      ? route.fulfill({ body: image, contentType: 'image/png' })
+      : route.abort();
+  });
+  await page.goto('/u/' + owner.username + '/shelf');
+  const place = (title: string) => page.getByRole('button', { name: title + ' vom Shelf nehmen' });
+  await expect(place('Andere Größe').locator('img')).toHaveAttribute('src', /id\/1-M\.jpg/);
+  await expect(place('Zweiter Versuch').locator('.book-cover-fallback')).toBeVisible();
+  away = false;
+  await expect(place('Zweiter Versuch').locator('img')).toHaveAttribute('src', /id\/2-L\.jpg/, {
+    timeout: 15000,
+  });
+  await expect(place('Ohne Bild').locator('.book-cover-fallback')).toBeVisible();
+});

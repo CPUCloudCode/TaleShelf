@@ -61,6 +61,7 @@ import { Section, SkeletonGrid } from '../shared/media/media';
 import { useToast } from '../shared/feedback/toast';
 import { SourceMark } from './shared/book-source-mark';
 import { BookQuickActions } from './book-actions';
+import { useImageSource } from '../../lib/image-source';
 import { bookCoverAt, bookHref } from '../../lib/links';
 
 type Page<T> = { items: T[]; nextPage: number | null };
@@ -86,9 +87,12 @@ export function BookCover({
   priority?: boolean;
 }) {
   const { t } = useI18n();
-  const [failed, setFailed] = useState(false);
-  const url = coverAt(src, size);
-  if (!url || failed)
+  // Open Library keeps every size in a file of its own: when one does not load, another often does.
+  const { url, onError } = useImageSource([
+    coverAt(src, size),
+    coverAt(src, size === 'M' ? 'L' : 'M'),
+  ]);
+  if (!url)
     return (
       <span className="book-cover-fallback" role="img" aria-label={t('books.noCover', { title })}>
         <BookOpen size={size === 'S' ? 16 : 22} strokeWidth={1.6} aria-hidden="true" />
@@ -101,7 +105,7 @@ export function BookCover({
       alt=""
       loading={priority ? 'eager' : 'lazy'}
       decoding="async"
-      onError={() => setFailed(true)}
+      onError={onError}
     />
   );
 }

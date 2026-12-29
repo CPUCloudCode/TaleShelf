@@ -12,28 +12,61 @@ import {
 } from '../../packages/contracts/src';
 import { leavingShelf } from '../../apps/api/src/shelf/shelf.module';
 import { compareShelves } from '../../apps/web/src/components/shelf/shelf-compare';
+import { imageAttempt } from '../../apps/web/src/lib/image-source';
 import { shelfMessages } from '../../apps/web/src/i18n/messages/shelf';
 import { shelfTitle } from '../../apps/web/src/components/shelf/shelf-parts';
 
 const id = (n: number) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const places = (count: number) => Array.from({ length: count }, (_, n) => ({ id: id(n) }));
 
+describe('covers from other servers', () => {
+  it('tries every size and gives the first one a second chance', () => {
+    const sources = ['large', 'medium'];
+    expect([0, 1, 2, 3, 9].map((failures) => imageAttempt(sources, failures))).toEqual([
+      { url: 'large', wait: false },
+      { url: 'medium', wait: false },
+      { url: 'large', wait: true },
+      { url: null, wait: false },
+      { url: null, wait: false },
+    ]);
+    expect(imageAttempt([], 0)).toEqual({ url: null, wait: false });
+  });
+});
+
 describe('shelf', () => {
-  it('holds up to four titles in their order, with an optional note', () => {
-    expect(SHELF_PLACES).toBe(4);
+  it('holds up to five titles in their order, with an optional note', () => {
+    expect(SHELF_PLACES).toBe(5);
     expect(shelfBoardInput.parse({ items: [] })).toEqual({ items: [] });
     const { items } = shelfBoardInput.parse({
       items: [{ id: id(2), note: '  Because.\n\n\n\nReally. ', spoiler: true }, { id: id(1) }],
     });
     expect(items).toEqual([
-      { id: id(2), note: 'Because.\n\nReally.', spoiler: true },
-      { id: id(1), note: '', spoiler: false },
+      { id: id(2), place: 0, note: 'Because.\n\nReally.', spoiler: true },
+      { id: id(1), place: 1, note: '', spoiler: false },
     ]);
-    expect(shelfBoardInput.safeParse({ items: places(4) }).success).toBe(true);
+    expect(shelfBoardInput.safeParse({ items: places(5) }).success).toBe(true);
+  });
+
+  it('keeps gaps between the titles', () => {
+    const { items } = shelfBoardInput.parse({
+      items: [
+        { id: id(1), place: 4 },
+        { id: id(2), place: 1 },
+      ],
+    });
+    expect(items.map(({ place }) => place)).toEqual([4, 1]);
   });
 
   it.each([
-    ['a fifth title', places(5)],
+    ['a sixth title', places(6)],
+    ['a sixth place', [{ id: id(1), place: 5 }]],
+    [
+      'two titles on one place',
+      [
+        { id: id(1), place: 2 },
+        { id: id(2), place: 2 },
+      ],
+    ],
     ['a title twice', [{ id: id(1) }, { id: id(1) }]],
     ['a note that is too long', [{ id: id(1), note: 'x'.repeat(SHELF_NOTE_MAX + 1) }]],
     ['something that is no id', [{ id: 'dune' }]],

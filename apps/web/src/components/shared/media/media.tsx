@@ -34,6 +34,7 @@ import {
   year,
   type ImageSize,
 } from '../../../lib/format';
+import { useImageSource } from '../../../lib/image-source';
 import { loginHref, useActions, useLibraryIndex } from '../../../lib/hooks';
 import { useMediaPending } from '../../../lib/pending';
 import { useI18n } from '../../../i18n';
@@ -85,9 +86,8 @@ export function PosterImage({
   priority?: boolean;
 }) {
   const { t } = useI18n();
-  const [failed, setFailed] = useState(false);
-  const src = tmdbImage(path, size);
-  if (!src || failed)
+  const { url, onError } = useImageSource([tmdbImage(path, size)]);
+  if (!url)
     return (
       <span className="poster-fallback" role="img" aria-label={t('card.noPoster', { title })}>
         {type === 'MOVIE' ? (
@@ -100,11 +100,11 @@ export function PosterImage({
     );
   return (
     <img
-      src={src}
+      src={url}
       alt=""
       loading={priority ? 'eager' : 'lazy'}
       decoding="async"
-      onError={() => setFailed(true)}
+      onError={onError}
     />
   );
 }
