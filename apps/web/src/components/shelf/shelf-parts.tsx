@@ -41,17 +41,18 @@ function ShelfCover({ title, large = false }: { title: PublishedListTitle; large
       size={large ? 'w500' : 'w342'}
     />
   ) : (
-    <BookCover src={title.book.coverUrl} title={title.book.title} size={large ? 'L' : 'M'} />
+    <BookCover src={title.book.coverUrl} title={title.book.title} size="L" />
   );
 }
 
 /** Cover as `--cover`, for spines, backs and the light around a title. */
 export function coverStyle(title: PublishedListTitle) {
-  // The size the front loads on the board, so it costs no further request.
+  // The size the front loads on the board, so it costs no further request. Books take the large one
+  // there: the medium one is only 180 pixels wide, and the large one is ready when it is taken out.
   const image =
     title.kind === 'media'
       ? tmdbImage(title.media.posterPath, 'w342')
-      : bookCoverAt(title.book.coverUrl, 'M');
+      : bookCoverAt(title.book.coverUrl, 'L');
   return { '--cover': image ? `url("${image}")` : 'none' } as CSSProperties;
 }
 

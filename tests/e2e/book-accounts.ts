@@ -78,7 +78,12 @@ export async function member(
   await page.locator('#username').fill(username);
   await page.locator('#password').fill(password);
   if (remember) await page.locator('#rememberMe').check();
+  const returned = page.waitForResponse((response) =>
+    response.url().startsWith(origin + '/api/auth/callback'),
+  );
   await page.locator('#kc-login').click();
+  // The limit can also strike on the way back. Keycloak already knows the account by then.
+  if ((await returned).status() === 429) await openLogin(page);
   await expect(page).toHaveURL(origin + '/settings');
   const session = await page.request.get('/api/auth/session').then((response) => response.json());
   return {

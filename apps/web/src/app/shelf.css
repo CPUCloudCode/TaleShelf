@@ -1,5 +1,5 @@
 /*
- * The shelf of a profile: three boards with four things each. Everything is measured in the width
+ * The shelf of a profile: three boards with five things each. Everything is measured in the width
  * of one title (--w), so a title keeps its proportions on the board and in hand.
  */
 .shelf {
@@ -177,10 +177,10 @@
   container-type: inline-size;
 }
 .shelf-spot {
-  --w: min(24.5cqw - 32px, 164px);
+  --w: min(19.6cqw - 26px, 164px);
   position: relative;
   display: grid;
-  flex: 0 0 25%;
+  flex: 0 0 20%;
   justify-items: center;
   min-width: 0;
 }
@@ -526,7 +526,7 @@ a.shelf-label strong {
 }
 .shelf-slots {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 112px));
+  grid-template-columns: repeat(5, minmax(0, 112px));
   gap: 14px;
   margin: 0;
   padding: 0;
@@ -562,15 +562,16 @@ a.shelf-label strong {
 .shelf-slots button:focus-visible {
   outline-color: var(--accent);
 }
-.shelf-slots.is-swap button:hover {
-  outline-color: var(--danger);
-}
 .shelf-slots button.is-free {
   display: grid;
   place-items: center;
   border: 1.5px dashed var(--line-strong);
   background: none;
   color: var(--text-3);
+}
+/* The next title goes here. */
+.shelf-slots button.is-free[aria-pressed='true'] {
+  color: var(--accent);
 }
 .shelf-swap {
   display: grid;
@@ -581,11 +582,6 @@ a.shelf-label strong {
   border: 1px solid var(--accent-line);
   border-radius: var(--r);
   background: var(--accent-soft);
-}
-.shelf-swap p {
-  margin: 2px 0 0;
-  color: var(--text-2);
-  font-size: 13.5px;
 }
 .shelf-swap-cover {
   border-radius: 4px;
@@ -673,6 +669,8 @@ a.shelf-label strong {
       var(--titles)
   );
   display: flex;
+  /* A few titles stand in the middle, as on the shelf itself. */
+  justify-content: center;
   gap: var(--between);
 }
 .shelf-preview-boards h3 {
@@ -683,6 +681,7 @@ a.shelf-label strong {
 }
 .shelf-preview-boards ul {
   display: flex;
+  justify-content: center;
   gap: var(--gap);
   margin: 0;
   padding: 0;
@@ -728,9 +727,10 @@ a.shelf-label strong {
 @container (max-width: 499px) {
   .shelf-preview-boards {
     --gap: 8px;
-    /* Four titles fill a board from edge to edge; fewer keep that size. */
-    --w: calc((100cqw - 28px - 3 * var(--gap)) / 4);
+    /* Five titles fill a board from edge to edge; fewer keep that size. */
+    --w: calc((100cqw - 28px - 4 * var(--gap)) / 5);
     display: grid;
+    justify-content: stretch;
     gap: 16px;
     padding: 0;
   }
@@ -770,26 +770,32 @@ a.shelf-label strong {
     --stand: 8px;
   }
   .shelf-spot {
-    --w: calc(24.5cqw - 12px);
+    --w: calc(19.6cqw - 9px);
   }
   .shelf-label {
-    padding: 0 4px;
+    align-content: start;
+    padding: 12px 3px 0;
   }
   .is-free .shelf-label {
-    padding-bottom: 16px;
+    padding-bottom: 0;
   }
+  /* Five names in a row: two lines for the name say more than a cut one above the year. */
   .shelf-label strong {
-    font-size: 12px;
-    line-height: 17px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 11.5px;
+    line-height: 15px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
   .shelf-label small {
-    height: 16px;
-    font-size: 11px;
-    line-height: 16px;
+    display: none;
   }
   .shelf-slots {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
   }
   .shelf-swap {
     grid-template-columns: 48px minmax(0, 1fr);
@@ -879,8 +885,8 @@ a.shelf-label strong {
 }
 .shelf-vs-row ul {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;

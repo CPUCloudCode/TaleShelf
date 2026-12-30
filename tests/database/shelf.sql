@@ -15,7 +15,9 @@ BEGIN
   INSERT INTO "BookWork" (id,title,authors,subjects) VALUES (work_id,'Shelf SQL book',ARRAY['Fixture author'],ARRAY[]::text[]);
   INSERT INTO "ShelfItem" (id,"userId",board,place,"mediaId",note) VALUES
     (gen_random_uuid(),owner_id,'MOVIE',0,movie_id,'Own reason'),
-    (gen_random_uuid(),peer_id,'MOVIE',0,movie_id,'Foreign reason');
+    (gen_random_uuid(),peer_id,'MOVIE',0,movie_id,'Foreign reason'),
+    -- The fifth and last place.
+    (gen_random_uuid(),peer_id,'MOVIE',4,second_id,'');
   INSERT INTO "ShelfItem" (id,"userId",board,place,"workId") VALUES (gen_random_uuid(),owner_id,'BOOK',0,work_id);
   INSERT INTO "ShelfHistory" (id,"userId",board,"mediaId",note,since,until) VALUES
     (gen_random_uuid(),owner_id,'MOVIE',second_id,'Earlier reason',now()-interval '9 days',now()),
@@ -32,11 +34,11 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 
-  -- A taken place, a title twice, a fifth place, the wrong kind of title and an endless note.
+  -- A taken place, a title twice, a sixth place, the wrong kind of title and an endless note.
   FOREACH bad IN ARRAY ARRAY[
     format('(gen_random_uuid(),%L,''MOVIE'',0,%L,NULL,'''')',owner_id,second_id),
     format('(gen_random_uuid(),%L,''MOVIE'',1,%L,NULL,'''')',owner_id,movie_id),
-    format('(gen_random_uuid(),%L,''MOVIE'',4,%L,NULL,'''')',owner_id,second_id),
+    format('(gen_random_uuid(),%L,''MOVIE'',5,%L,NULL,'''')',owner_id,second_id),
     format('(gen_random_uuid(),%L,''GAME'',1,%L,NULL,'''')',owner_id,second_id),
     format('(gen_random_uuid(),%L,''BOOK'',1,%L,NULL,'''')',owner_id,second_id),
     format('(gen_random_uuid(),%L,''TV'',1,NULL,%L,'''')',owner_id,work_id),
@@ -89,6 +91,6 @@ BEGIN
   ASSERT EXISTS (SELECT FROM "ShelfItem" WHERE "userId" = fixture.peer_id), 'Foreign shelf deleted';
   ASSERT NOT EXISTS (SELECT FROM "ShelfHistory" WHERE "userId" = fixture.owner_id), 'Shelf history retained';
   DELETE FROM "Media" WHERE id = fixture.movie_id;
-  ASSERT NOT EXISTS (SELECT FROM "ShelfItem" WHERE "userId" = fixture.peer_id), 'Deleted title left on a shelf';
+  ASSERT NOT EXISTS (SELECT FROM "ShelfItem" WHERE "userId" = fixture.peer_id AND "mediaId" = fixture.movie_id), 'Deleted title left on a shelf';
 END $$;
 ROLLBACK;

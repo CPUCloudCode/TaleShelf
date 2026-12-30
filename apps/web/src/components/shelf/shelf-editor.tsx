@@ -43,10 +43,17 @@ const mediaTitle = (media: LibraryPage['items'][number]['media']): PublishedList
     releaseDate: media.releaseDate,
   },
 });
-const payload = (items: Draft[]) =>
+const payload = (slots: (Draft | null)[]) =>
   JSON.stringify({
-    items: items.map(({ id, note, spoiler }) => ({ id, note: note.trim(), spoiler })),
+    items: slots.flatMap((item, place) =>
+      item ? [{ id: item.id, place, note: item.note.trim(), spoiler: item.spoiler }] : [],
+    ),
   });
+/** The next empty place to the right of `from`, then from the left; -1 when the board is full. */
+function nextFree(slots: readonly unknown[], from = 0) {
+  const right = slots.findIndex((slot, place) => place >= from && !slot);
+  return right >= 0 ? right : slots.findIndex((slot) => !slot);
+}
 
 /** The own favourites of one kind in their order, as suggestions. */
 async function favorites(username: string, kind: ShelfBoardKind): Promise<PublishedListTitle[]> {
@@ -180,16 +187,19 @@ function Picker({
   );
 }
 
-/** Fills one board: four places, and a fifth title only for one that leaves. */
+/**
+ * Fills one board of five places. One place is always open: an empty one asks for a title, a taken
+ * one shows its text. A title that leaves keeps its gap, and the next one goes exactly there.
+ */
 export function ShelfEditor({
   board,
-  select = null,
+  select,
   username,
   onClose,
 }: {
   board: ShelfBoard;
-  /** Place that is open at first, for writing its text. */
-  select?: string | null;
+  /** Place that is open at first; without one, the first that is free. */
+  select?: number;
   username: string;
   onClose: () => void;
 }) {
@@ -200,66 +210,55 @@ export function ShelfEditor({
   const discard = useDiscard();
   const noteId = useId();
   const { kind } = board;
-  const [start] = useState(() =>
-    board.items.map(({ title, note, spoiler, noteHidden }): Draft => ({
-      id: titleId(title),
-      title,
-      note,
-      spoiler,
-      noteHidden,
-    })),
-  );
-  const [items, setItems] = useState(start);
-  const [selected, setSelected] = useState<string | null>(() => {
-    const place = board.items.find(({ id }) => id === select) ?? board.items[0];
-    return board.items.length === SHELF_PLACES || select
-      ? place
-        ? titleId(place.title)
-        : null
-      : null;
+  const [start] = useState(() => {
+    const places = Array.from({ length: SHELF_PLACES }, (): Draft | null => null);
+    for (const { place, title, note, spoiler, noteHidden } of board.items)
+      places[place] = { id: titleId(title), title, note, spoiler, noteHidden };
+    return places;
   });
-  /** A fifth title that waits for someone to leave. */
-  const [incoming, setIncoming] = useState<PublishedListTitle | null>(null);
-  const dirty = payload(items) !== payload(start);
+  const [slots, setSlots] = useState(start);
+  const [open, setOpen] = useState(() => select ?? Math.max(0, nextFree(start)));
+  /** The open title is about to be replaced by another one. */
+  const [exchanging, setExchanging] = useState(false);
+  const dirty = payload(slots) !== payload(start);
   useLeaveGuard(dirty);
-  const index = items.findIndex(({ id }) => id === selected);
-  const current = items[index];
-  const full = items.length === SHELF_PLACES;
-  const fresh = (title: PublishedListTitle): Draft => ({
-    id: titleId(title),
-    title,
-    note: '',
-    spoiler: false,
-    noteHidden: false,
-  });
-  const change = (patch: Partial<Draft>) =>
-    setItems(items.map((item) => (item.id === selected ? { ...item, ...patch } : item)));
-  const pick = (title: PublishedListTitle) => {
-    if (full) return setIncoming(title);
-    setItems([...items, fresh(title)]);
-    // The last free place is taken: on to the texts.
-    if (items.length + 1 === SHELF_PLACES) setSelected(titleId(title));
+  const current = slots[open] ?? null;
+  const put = (item: Draft | null) =>
+    setSlots(slots.map((slot, place) => (place === open ? item : slot)));
+  const change = (patch: Partial<Draft>) => current && put({ ...current, ...patch });
+  const show = (place: number) => {
+    setOpen(place);
+    setExchanging(false);
   };
-  const swap = (id: string) => {
-    if (!incoming) return;
-    setItems(items.map((item) => (item.id === id ? fresh(incoming) : item)));
-    setSelected(titleId(incoming));
-    setIncoming(null);
+  const pick = (title: PublishedListTitle) => {
+    const next = slots.map((slot, place) =>
+      place === open
+        ? { id: titleId(title), title, note: '', spoiler: false, noteHidden: false }
+        : slot,
+    );
+    setSlots(next);
+    // On to the next gap; after an exchange or on a full board to the text of the new title.
+    const gap = nextFree(next, open);
+    show(current || gap < 0 ? open : gap);
   };
   const move = (to: number) => {
-    const next = items.filter(({ id }) => id !== selected);
-    next.splice(to, 0, current!);
-    setItems(next);
+    const next = [...slots];
+    [next[open], next[to]] = [next[to] ?? null, current];
+    setSlots(next);
+    setOpen(to);
   };
   const close = async () => {
     if (!dirty || (await discard())) onClose();
   };
   const save = async () => {
-    const free = SHELF_PLACES - items.length;
+    const free = slots.filter((slot) => !slot).length;
     const saved = await run(
       async () => {
-        await api('/me/shelf/' + kind, { method: 'PUT', body: payload(items) }, session.csrfToken);
-        await client.invalidateQueries({ queryKey: ['shelf'] });
+        await api('/me/shelf/' + kind, { method: 'PUT', body: payload(slots) }, session.csrfToken);
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ['shelf'] }),
+          client.invalidateQueries({ queryKey: ['shelf-history'] }),
+        ]);
       },
       free ? tp('shelf.savedDraft', free) : t('shelf.savedFull'),
     );
@@ -268,7 +267,7 @@ export function ShelfEditor({
   return (
     <Dialog
       open
-      onOpenChange={(open) => !open && void close()}
+      onOpenChange={(shown) => !shown && void close()}
       title={t(`shelf.edTitle.${kind}`)}
       description={t('shelf.edText')}
       size="lg"
@@ -276,51 +275,43 @@ export function ShelfEditor({
       closeLabel={t('common.close')}
     >
       <div className="shelf-editor">
-        {incoming && (
-          <div className="shelf-swap" role="status">
-            <span className="shelf-swap-cover">
-              <TitleCover item={incoming} />
-            </span>
-            <div>
-              <strong>{t('shelf.swapTitle', { title: titleName(incoming) })}</strong>
-              <p>{t('shelf.swapText')}</p>
-            </div>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setIncoming(null)}>
-              {t('shelf.swapCancel')}
-            </Button>
-          </div>
-        )}
-        <ul className={'shelf-slots' + (incoming ? ' is-swap' : '')}>
-          {items.map((item) => {
-            const name = titleName(item.title);
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  title={name}
-                  aria-label={t(incoming ? 'shelf.swapOut' : 'shelf.select', { title: name })}
-                  aria-pressed={incoming ? undefined : item.id === selected}
-                  onClick={() => (incoming ? swap(item.id) : setSelected(item.id))}
-                >
-                  <TitleCover item={item.title} />
-                </button>
-              </li>
-            );
-          })}
-          {Array.from({ length: SHELF_PLACES - items.length }, (_, free) => (
-            <li key={'free-' + free}>
+        <ul className="shelf-slots">
+          {slots.map((item, place) => (
+            <li key={place}>
               <button
                 type="button"
-                className="is-free"
-                aria-label={t('shelf.place')}
-                onClick={() => setSelected(null)}
+                className={item ? undefined : 'is-free'}
+                title={item ? titleName(item.title) : undefined}
+                aria-label={
+                  item
+                    ? t('shelf.select', { title: titleName(item.title) })
+                    : t('shelf.place', { place: place + 1 })
+                }
+                aria-pressed={place === open}
+                onClick={() => show(place)}
               >
-                <Plus size={20} aria-hidden="true" />
+                {item ? <TitleCover item={item.title} /> : <Plus size={20} aria-hidden="true" />}
               </button>
             </li>
           ))}
         </ul>
-        {incoming ? null : current ? (
+        {current && exchanging && (
+          <div className="shelf-swap" role="status">
+            <span className="shelf-swap-cover">
+              <TitleCover item={current.title} />
+            </span>
+            <strong>{t('shelf.swapTitle', { title: titleName(current.title) })}</strong>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setExchanging(false)}
+            >
+              {t('shelf.swapCancel')}
+            </Button>
+          </div>
+        )}
+        {current && !exchanging ? (
           <section className="shelf-text">
             <div className="field">
               <label htmlFor={noteId}>{t('shelf.note', { title: titleName(current.title) })}</label>
@@ -351,33 +342,30 @@ export function ShelfEditor({
               <button
                 type="button"
                 className="icon-button"
-                disabled={index === 0}
+                disabled={open === 0}
                 aria-label={t('shelf.moveLeft', { title: titleName(current.title) })}
-                onClick={() => move(index - 1)}
+                onClick={() => move(open - 1)}
               >
                 <ArrowLeft size={17} />
               </button>
               <button
                 type="button"
                 className="icon-button"
-                disabled={index === items.length - 1}
+                disabled={open === SHELF_PLACES - 1}
                 aria-label={t('shelf.moveRight', { title: titleName(current.title) })}
-                onClick={() => move(index + 1)}
+                onClick={() => move(open + 1)}
               >
                 <ArrowRight size={17} />
               </button>
-              <Button type="button" size="sm" variant="secondary" onClick={() => setSelected(null)}>
-                {t(full ? 'shelf.exchange' : 'shelf.addMore')}
-              </Button>
               <Button
                 type="button"
                 size="sm"
-                variant="danger"
-                onClick={() => {
-                  setItems(items.filter(({ id }) => id !== selected));
-                  setSelected(null);
-                }}
+                variant="secondary"
+                onClick={() => setExchanging(true)}
               >
+                {t('shelf.exchange')}
+              </Button>
+              <Button type="button" size="sm" variant="danger" onClick={() => put(null)}>
                 <Trash2 size={14} /> {t('shelf.remove')}
               </Button>
             </div>
@@ -386,7 +374,7 @@ export function ShelfEditor({
           <Picker
             kind={kind}
             username={username}
-            taken={new Set(items.map(({ id }) => id))}
+            taken={new Set(slots.flatMap((item) => item?.id ?? []))}
             onPick={pick}
           />
         )}

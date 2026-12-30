@@ -921,7 +921,7 @@ class UsersController {
     });
     return { items: rows.map(serializeFavorite) };
   }
-  /** The four films, series and books on the shelf; as visible as the favourites. */
+  /** The five films, series and books on the shelf; as visible as the favourites. */
   @Get(':username/shelf') async shelf(
     @Req() req: Request,
     @Param('username') username: string,

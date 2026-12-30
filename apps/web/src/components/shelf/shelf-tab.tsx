@@ -27,12 +27,15 @@ function Board({
   /** The place whose title is in hand: it leaves a gap. */
   taken: string | null;
   onTake: (id: string) => void;
-  onEdit: () => void;
+  /** Opens the editor, at one place if given. */
+  onEdit: (place?: number) => void;
 }) {
   const { t, tp } = useI18n();
   const name = t(`shelf.board.${board.kind}`);
-  // Visitors see what stands there, not what is missing.
-  const free = isSelf ? SHELF_PLACES - board.items.length : 0;
+  // The owner sees every place where it is; for visitors the titles stand together.
+  const places = isSelf
+    ? Array.from({ length: SHELF_PLACES }, (_, n) => board.items.find(({ place }) => place === n))
+    : board.items;
   return (
     <section className="shelf-board" aria-label={t('shelf.region', { board: name })}>
       <header>
@@ -43,7 +46,7 @@ function Board({
             size="sm"
             variant={board.items.length ? 'ghost' : 'secondary'}
             aria-label={t('shelf.editBoard', { board: name })}
-            onClick={onEdit}
+            onClick={() => onEdit()}
           >
             {board.items.length ? <Pencil size={14} /> : <Plus size={15} />}
             {t(board.items.length ? 'shelf.edit' : 'shelf.start')}
@@ -58,7 +61,25 @@ function Board({
         )}
       </header>
       <ul className="shelf-plank">
-        {board.items.map((item) => {
+        {places.map((item, place) => {
+          if (!item)
+            return (
+              <li key={'free-' + place} className="shelf-spot is-free">
+                <button
+                  type="button"
+                  className="shelf-place"
+                  aria-label={t('shelf.place', { place: place + 1 })}
+                  onClick={() => onEdit(place)}
+                >
+                  <span className="shelf-gap">
+                    <Plus size={20} aria-hidden="true" />
+                  </span>
+                </button>
+                <span className="shelf-label" aria-hidden="true">
+                  <strong>{t('shelf.free')}</strong>
+                </span>
+              </li>
+            );
           const title = shelfTitle(item.title);
           return (
             <li
@@ -82,23 +103,6 @@ function Board({
             </li>
           );
         })}
-        {Array.from({ length: free }, (_, index) => (
-          <li key={'free-' + index} className="shelf-spot is-free">
-            <button
-              type="button"
-              className="shelf-place"
-              aria-label={t('shelf.place')}
-              onClick={onEdit}
-            >
-              <span className="shelf-gap">
-                <Plus size={20} aria-hidden="true" />
-              </span>
-            </button>
-            <span className="shelf-label" aria-hidden="true">
-              <strong>{t('shelf.free')}</strong>
-            </span>
-          </li>
-        ))}
       </ul>
     </section>
   );
@@ -111,7 +115,7 @@ function ShelfTab({ profile }: { profile: PublicProfile }) {
   // A link to one title, for example from the overview, takes it off the shelf right away.
   const params = useSearchParams();
   const [taken, setTaken] = useState(params.get('item'));
-  const [editing, setEditing] = useState<{ board: ShelfBoard; select?: string } | null>(null);
+  const [editing, setEditing] = useState<{ board: ShelfBoard; select?: number } | null>(null);
   const [styling, setStyling] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [looking, setLooking] = useState(false);
@@ -172,7 +176,7 @@ function ShelfTab({ profile }: { profile: PublicProfile }) {
             isSelf={isSelf}
             taken={board ? taken : null}
             onTake={setTaken}
-            onEdit={() => setEditing({ board: item })}
+            onEdit={(select) => setEditing({ board: item, select })}
           />
         ))}
       </div>
@@ -201,7 +205,7 @@ function ShelfTab({ profile }: { profile: PublicProfile }) {
           onClose={putBack}
           onEdit={(id) => {
             putBack();
-            setEditing({ board, select: id });
+            setEditing({ board, select: board.items.find((item) => item.id === id)?.place });
           }}
         />
       )}
