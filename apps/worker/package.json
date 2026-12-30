@@ -16,7 +16,7 @@
     "@taleshelf/database": "workspace:*",
     "@taleshelf/metadata": "workspace:*",
     "@taleshelf/utils": "workspace:*",
-    "bullmq": "6.9.1",
+    "bullmq": "6.9.2",
     "csv-parse": "7.0.3",
     "fflate": "0.8.4",
     "ioredis": "6.2.0",
