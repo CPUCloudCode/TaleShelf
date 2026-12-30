@@ -91,6 +91,15 @@ export function leavingShelf<T extends { createdAt: Date }>(
     .map(([, row]) => row);
 }
 
+/** Earlier titles without those that are back on the shelf. */
+export function goneFromShelf<T extends { mediaId: string | null; workId: string | null }>(
+  earlier: readonly T[],
+  current: readonly { mediaId: string | null; workId: string | null }[],
+): T[] {
+  const back = new Set(current.map(({ mediaId, workId }) => mediaId ?? workId));
+  return earlier.filter(({ mediaId, workId }) => !back.has(mediaId ?? workId));
+}
+
 /**
  * The shelf of a profile. It is as visible as the favourites; a title whose library entry is not
  * meant for the viewer is left out.
@@ -245,11 +254,18 @@ export class ShelfService {
 
   /** What used to stand on the own shelf, newest first. */
   async history(userId: string, language: string): Promise<ShelfHistory> {
-    const rows = await this.db.shelfHistory.findMany({
-      where: { userId },
-      orderBy: [{ until: 'desc' }, { id: 'asc' }],
-      take: SHELF_HISTORY_MAX,
-    });
+    const [earlier, current] = await Promise.all([
+      this.db.shelfHistory.findMany({
+        where: { userId },
+        orderBy: [{ until: 'desc' }, { id: 'asc' }],
+        take: SHELF_HISTORY_MAX,
+      }),
+      this.db.shelfItem.findMany({
+        where: { userId },
+        select: { mediaId: true, workId: true },
+      }),
+    ]);
+    const rows = goneFromShelf(earlier, current);
     const titles = await loadTitles(
       this.db,
       rows.map((row) =>

@@ -255,7 +255,10 @@ export function ShelfEditor({
     const saved = await run(
       async () => {
         await api('/me/shelf/' + kind, { method: 'PUT', body: payload(slots) }, session.csrfToken);
-        await client.invalidateQueries({ queryKey: ['shelf'] });
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ['shelf'] }),
+          client.invalidateQueries({ queryKey: ['shelf-history'] }),
+        ]);
       },
       free ? tp('shelf.savedDraft', free) : t('shelf.savedFull'),
     );

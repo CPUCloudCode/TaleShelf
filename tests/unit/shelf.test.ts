@@ -10,7 +10,7 @@ import {
   type ProfileShelf,
   type ShelfBoardKind,
 } from '../../packages/contracts/src';
-import { leavingShelf } from '../../apps/api/src/shelf/shelf.module';
+import { goneFromShelf, leavingShelf } from '../../apps/api/src/shelf/shelf.module';
 import { compareShelves } from '../../apps/web/src/components/shelf/shelf-compare';
 import { imageAttempt } from '../../apps/web/src/lib/image-source';
 import { shelfMessages } from '../../apps/web/src/i18n/messages/shelf';
@@ -137,6 +137,16 @@ describe('shelf', () => {
     ]);
     expect(leavingShelf(before, [id(4), id(5)], now)).toEqual([old, edge]);
     expect(leavingShelf(new Map(), [id(1)], now)).toEqual([]);
+  });
+
+  it('leaves out earlier titles that are back on the shelf', () => {
+    const film = (n: number) => ({ mediaId: id(n), workId: null });
+    const book = (n: number) => ({ mediaId: null, workId: id(n) });
+    expect(goneFromShelf([film(1), book(2), film(3), film(1)], [film(1), book(9)])).toEqual([
+      book(2),
+      film(3),
+    ]);
+    expect(goneFromShelf([book(2)], [])).toEqual([book(2)]);
   });
 
   it('compares two shelves board by board', () => {

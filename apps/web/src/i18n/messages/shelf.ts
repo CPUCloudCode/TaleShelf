@@ -75,7 +75,7 @@ const de = {
   'shelf.imageHeading': 'Das Shelf von {name}',
   'shelf.history': 'Früher hier',
   'shelf.historyText':
-    'Titel, die mindestens einen Tag auf deinem Shelf standen. Nur du siehst sie.',
+    'Titel, die mindestens einen Tag auf deinem Shelf standen und jetzt nicht mehr dort sind. Nur du siehst sie.',
   'shelf.historyEmpty': 'Hier steht nichts mehr.',
   'shelf.historyRemove': '{title} aus dem Verlauf löschen',
   'shelf.style.glow': 'Farblicht',
@@ -159,7 +159,8 @@ const en: Dictionary = {
     'The picture is made on your device, nothing is uploaded. Your notes are not on it.',
   'shelf.imageHeading': '{name}’s shelf',
   'shelf.history': 'Once here',
-  'shelf.historyText': 'Titles that stood on your shelf for at least a day. Only you see them.',
+  'shelf.historyText':
+    'Titles that stood on your shelf for at least a day and have left it. Only you see them.',
   'shelf.historyEmpty': 'Nothing left here.',
   'shelf.historyRemove': 'Delete {title} from the history',
   'shelf.style.glow': 'Glow',
@@ -243,7 +244,8 @@ const fr: Dictionary = {
     'L’image est créée sur ton appareil, rien n’est envoyé. Tes textes n’y figurent pas.',
   'shelf.imageHeading': 'L’étagère de {name}',
   'shelf.history': 'Autrefois ici',
-  'shelf.historyText': 'Titres restés au moins un jour sur ton étagère. Toi seul les vois.',
+  'shelf.historyText':
+    'Titres restés au moins un jour sur ton étagère et qui n’y sont plus. Toi seul les vois.',
   'shelf.historyEmpty': 'Il n’y a plus rien ici.',
   'shelf.historyRemove': 'Supprimer {title} de l’historique',
   'shelf.style.glow': 'Lueur',
@@ -326,7 +328,8 @@ const es: Dictionary = {
     'La imagen se crea en tu dispositivo, no se sube nada. Tus textos no aparecen.',
   'shelf.imageHeading': 'El estante de {name}',
   'shelf.history': 'Antes aquí',
-  'shelf.historyText': 'Títulos que estuvieron al menos un día en tu estante. Solo tú los ves.',
+  'shelf.historyText':
+    'Títulos que estuvieron al menos un día en tu estante y ya no están. Solo tú los ves.',
   'shelf.historyEmpty': 'Ya no queda nada aquí.',
   'shelf.historyRemove': 'Borrar {title} del historial',
   'shelf.style.glow': 'Resplandor',
@@ -409,7 +412,8 @@ const it: Dictionary = {
     'L’immagine nasce sul tuo dispositivo, non viene caricato nulla. I tuoi testi non ci sono.',
   'shelf.imageHeading': 'Lo scaffale di {name}',
   'shelf.history': 'Un tempo qui',
-  'shelf.historyText': 'Titoli rimasti almeno un giorno sul tuo scaffale. Li vedi solo tu.',
+  'shelf.historyText':
+    'Titoli rimasti almeno un giorno sul tuo scaffale e che ora non ci sono più. Li vedi solo tu.',
   'shelf.historyEmpty': 'Qui non c’è più nulla.',
   'shelf.historyRemove': 'Elimina {title} dalla cronologia',
   'shelf.style.glow': 'Bagliore',
