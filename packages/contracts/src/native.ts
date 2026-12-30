@@ -10,7 +10,92 @@ export const NATIVE_APP = {
   appId: 'app.taleshelf',
   /** Private-use URI scheme (RFC 8252, reverse domain) for returning from the system browser. */
   scheme: 'app.taleshelf',
+  /** Links to this site open in the installed phone app (see APP_LINK_SECTIONS). */
+  productionOrigin: 'https://taleshelf.app',
+  /** SHA-256 of the certificate that signs the released APK and the Play build (public). */
+  androidCertificate:
+    '4B:86:92:29:12:25:AC:C4:E7:64:E9:27:4F:5D:5D:69:EE:72:E6:19:D5:F6:1A:CC:7A:9C:83:64:12:DD:B6:6D',
 } as const;
+
+/**
+ * Pages whose links open in the installed phone app, each with everything below it. Everything else
+ * stays in the browser. That matters for sign-in, the alpha password, account and settings pages:
+ * the system browser visits them during app sign-in and must not be sent back to the app halfway.
+ * AndroidManifest.xml repeats the list; a unit test keeps both in step.
+ */
+export const APP_LINK_SECTIONS = [
+  '/movies',
+  '/shows',
+  '/media',
+  '/open',
+  '/person',
+  '/company',
+  '/network',
+  '/search',
+  '/books',
+  '/lists',
+  '/routes',
+  '/recaps',
+  '/reviews',
+  '/rankings',
+  '/u',
+  '/community',
+  '/circles',
+  '/vote',
+  '/invite',
+  '/parties',
+  '/calendar',
+  '/notifications',
+  '/year/shared',
+] as const;
+
+/**
+ * The address inside the app for a link the phone handed over, or null if it is not one of ours. The
+ * page's own origin counts too, for test builds against another server.
+ */
+export function appLinkPath(link: string, origin: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return null;
+  }
+  if (url.origin !== NATIVE_APP.productionOrigin && url.origin !== origin) return null;
+  const known = APP_LINK_SECTIONS.some(
+    (section) => url.pathname === section || url.pathname.startsWith(section + '/'),
+  );
+  return known ? url.pathname + url.search + url.hash : null;
+}
+
+/** /.well-known/assetlinks.json: lets Android open our links in the app without asking. */
+export const androidAssetLinks = () => [
+  {
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: {
+      namespace: 'android_app',
+      package_name: NATIVE_APP.appId,
+      sha256_cert_fingerprints: [NATIVE_APP.androidCertificate],
+    },
+  },
+];
+
+/** /.well-known/apple-app-site-association: the same for iOS; null without a valid Apple team. */
+export function appleAppSiteAssociation(teamId: string | undefined) {
+  if (!teamId || !/^[A-Z0-9]{10}$/.test(teamId)) return null;
+  return {
+    applinks: {
+      details: [
+        {
+          appIDs: [teamId + '.' + NATIVE_APP.appId],
+          components: APP_LINK_SECTIONS.flatMap((section) => [
+            { '/': section },
+            { '/': section + '/*' },
+          ]),
+        },
+      ],
+    },
+  };
+}
 
 export const appPlatforms = ['android', 'ios', 'windows', 'macos', 'linux'] as const;
 export type AppPlatform = (typeof appPlatforms)[number];

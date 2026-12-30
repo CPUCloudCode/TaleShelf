@@ -35,6 +35,12 @@
       method GET HEAD OPTIONS
       path /api/v1/me/library /api/v1/me/history /.well-known/oauth-authorization-server
     }
+    # Google and Apple check here that the phone apps belong to this site (public, static).
+    not {
+      host {$APP_HOST}
+      method GET HEAD
+      path /.well-known/assetlinks.json /.well-known/apple-app-site-association
+    }
     # Installed desktop apps keep receiving signed shell updates (public release metadata only).
     not {
       host {$APP_HOST}

@@ -57,6 +57,27 @@ adb reverse tcp:4181 tcp:4181
 
 Plain HTTP is only allowed if the origin is `http:` (local builds). **Production:** `https://taleshelf.app` with its own identity origin; nothing changes in Keycloak. During the closed alpha (`BETA_GATE=on`) the apps show the same password page as the website, once after installation. Before sign-in the app requests a one-time address so that the system browser is unlocked too ([Closed alpha](DEPLOYMENT.md#closed-alpha-password-gate)).
 
+## App links: Taleshelf links open in the app
+
+A link such as `https://taleshelf.app/movies/…` from a messenger or an e-mail opens in the installed Android app instead of the browser. Without the app, it opens the website as before.
+
+- **Which pages:** `APP_LINK_SECTIONS` in `packages/contracts/src/native.ts` (titles, people, search, books, lists, routes, recaps, profiles, community, circles, invitations, calendar, notifications). `AndroidManifest.xml` repeats the list and a unit test compares both. A new section needs a new app version.
+- **What stays in the browser:** the home page, sign-in, the alpha password, settings, account and legal pages. The system browser visits several of them during app sign-in and must not be sent back to the app halfway.
+- **Proof of ownership:** Android fetches `/.well-known/assetlinks.json` once, when the app is installed or updated. It names the app ID and the fingerprint of the signing certificate (`NATIVE_APP.androidCertificate`). Only builds with this certificate open links without asking, not debug and preview builds. The gateway serves the file without the alpha password. **Update the server before publishing the app**: if the file is missing during the installation, links keep opening in the browser until Android checks again.
+- **In the app:** `native-shell.tsx` receives the link from the shell, checks it (`appLinkPath`) and opens the page. Forms with unsaved input ask first. The splash stays until the page of the link is there.
+- **iOS:** `/.well-known/apple-app-site-association` answers as soon as `APPLE_TEAM_ID` is set. The signed app additionally needs the entitlement `com.apple.developer.associated-domains` with `applinks:taleshelf.app`; an unsigned build cannot carry it.
+- **Desktop:** links open in the browser.
+
+Some apps, such as Instagram, show links in a browser of their own. There the website opens first.
+
+Test on an emulator or device. A debug build ("Taleshelf Dev") is not verified, so allow its links by hand; it opens the page on the server it was built for:
+
+```sh
+adb shell pm set-app-links-user-selection --user cur --package app.taleshelf.debug true taleshelf.app
+adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "https://taleshelf.app/lists"
+adb shell pm get-app-links app.taleshelf   # release build: "verified"
+```
+
 ## Android: build and test locally
 
 Requirements: **Node 24** or newer (the Capacitor 9 CLI refuses older versions), Android Studio (SDK 37, emulator) and **JDK 21** (Capacitor 9 compiles with Java 21). The app runs on Android 8.0 and newer. `apps/mobile/scripts/gradle.mjs` uses `TALESHELF_JAVA_HOME` (e.g. `C:/Program Files/Java/jdk-21`), otherwise a portable `.local/tools/jdk-21*`, otherwise `JAVA_HOME`. `ANDROID_HOME` is derived from the default path if necessary.
@@ -171,5 +192,5 @@ The direct .exe is **unsigned** for now. SmartScreen shows a notice on startup; 
 - The iOS shell has not been built with Capacitor 9 yet. That needs a Mac runner with Xcode 27; `scripts/ios.mjs` generates the project from the new template.
 - Committed iOS project, TestFlight and signing (after the Apple account); macOS notarization.
 - Push notifications: planned in steps, without a Firebase project of our own if the trial succeeds ([Roadmap, phase 5](ROADMAP.md#phase-5--extensions)).
-- App links/universal links (`assetlinks.json`, `apple-app-site-association`) once links from e-mails should open directly in the app.
+- Universal links on iOS: the entitlement in the signed app ([App links](#app-links-taleshelf-links-open-in-the-app)).
 - MSIX pipeline for the Microsoft Store; Flathub.

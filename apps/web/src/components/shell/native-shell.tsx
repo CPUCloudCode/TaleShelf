@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { RefreshCw, X } from 'lucide-react';
-import { compareVersions, type AppDownloads } from '@taleshelf/contracts';
+import { appLinkPath, compareVersions, type AppDownloads } from '@taleshelf/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@taleshelf/ui/api';
 import { useTheme } from '@taleshelf/ui/theme';
@@ -19,6 +19,7 @@ import {
   nativeTheme,
   onShellUpdate,
   openSystemBrowser,
+  rememberLink,
   restartToUpdate,
   startAppAuth,
   systemBrowserAuth,
@@ -32,7 +33,8 @@ const roots = new Set(['/', '/movies', '/shows', '/community', '/library']);
  * Connects the page to the Taleshelf app around it (renders nothing on the normal web): hides the
  * splash screen once the first real view is there, keeps the status bar in the page theme, sends
  * sign-in and Keycloak account steps to the system browser and redeems the hand-off on return,
- * maps the Android back button and offers desktop shell updates.
+ * opens links that the phone hands to the app, maps the Android back button and offers desktop
+ * shell updates.
  */
 export function NativeShell() {
   const shell = useAppShell();
@@ -41,6 +43,11 @@ export function NativeShell() {
   const { loading } = useSession();
   const { resolved } = useTheme();
   const path = usePathname();
+  const router = useRouter();
+  // The splash also covers the way to the link that started the app.
+  const [launching, setLaunching] = useState(true);
+  const [opening, startOpening] = useTransition();
+  const last = useRef({ url: '', at: 0 });
   const [update, setUpdate] = useState<ShellUpdate | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const downloads = useQuery({
@@ -53,10 +60,10 @@ export function NativeShell() {
   useEffect(() => {
     if (!shell) return;
     // The splash stays until the session is known, at most a few seconds.
-    if (!loading) nativeReady();
+    if (!loading && !launching && !opening) nativeReady();
     const timer = window.setTimeout(nativeReady, 4000);
     return () => window.clearTimeout(timer);
-  }, [shell, loading]);
+  }, [shell, loading, launching, opening]);
 
   useEffect(() => {
     if (shell) nativeTheme(resolved);
@@ -64,7 +71,29 @@ export function NativeShell() {
 
   useEffect(() => {
     if (!shell) return;
-    const finish = async (url: string) => {
+    // A click on a real link: forms with unsaved input ask first, as with every other link.
+    const follow = (target: string) => {
+      const link = document.createElement('a');
+      link.href = target;
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        startOpening(() => router.push(target));
+      });
+      document.body.append(link);
+      link.click();
+      link.remove();
+    };
+    const receive = async (url: string) => {
+      // At a cold start the shell reports the same link twice, as launch URL and as event.
+      const now = Date.now();
+      if (last.current.url === url && now - last.current.at < 3000) return;
+      last.current = { url, at: now };
+      const target = appLinkPath(url, window.location.origin);
+      if (target) {
+        const { pathname, search, hash } = window.location;
+        if (target !== pathname + search + hash) follow(target);
+        return;
+      }
       const result = await finishAppAuth(url);
       if (!result) return;
       if ('error' in result) return toast(t('app.loginFailed'), 'error');
@@ -72,7 +101,10 @@ export function NativeShell() {
       window.location.replace(result.path);
     };
     const stops: Promise<() => void>[] = [
-      nativeListen<{ url: string }>('appUrlOpen', ({ url }) => void finish(url)),
+      nativeListen<{ url: string }>('appUrlOpen', ({ url }) => {
+        rememberLink(url);
+        void receive(url);
+      }),
       nativeListen<{ canGoBack: boolean }>('backButton', () => {
         const open = document.querySelector(
           '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [role="listbox"][data-state="open"]',
@@ -86,7 +118,8 @@ export function NativeShell() {
       }),
     ];
     void nativeLaunchUrl().then((url) => {
-      if (url) void finish(url);
+      if (url) void receive(url);
+      setLaunching(false);
     });
     // Sign-in, registration and Keycloak's account steps run in the system browser.
     const onClick = (event: MouseEvent) => {
@@ -113,7 +146,7 @@ export function NativeShell() {
       stopUpdates();
       for (const stop of stops) void stop.then((fn) => fn());
     };
-  }, [shell, t, toast]);
+  }, [shell, t, toast, router]);
 
   if (!shell) return null;
   const minimum = downloads.data?.minimumShellVersion;

@@ -1,7 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { NATIVE_APP, compareVersions, parseAppShell } from '../../packages/contracts/src/native.js';
+import {
+  APP_LINK_SECTIONS,
+  NATIVE_APP,
+  androidAssetLinks,
+  appLinkPath,
+  appleAppSiteAssociation,
+  compareVersions,
+  parseAppShell,
+} from '../../packages/contracts/src/native.js';
 import {
   assetKind,
   desktopUpdate,
@@ -28,6 +36,7 @@ describe('native shell identity', () => {
     expect(config.name).toBe(NATIVE_APP.name);
     expect(config.appId).toBe(NATIVE_APP.appId);
     expect(config.scheme).toBe(NATIVE_APP.scheme);
+    expect(config.productionOrigin).toBe(NATIVE_APP.productionOrigin);
   });
   it('recognises the shells from the user agent', () => {
     expect(parseAppShell(androidUa)).toEqual({
@@ -58,6 +67,69 @@ describe('native shell identity', () => {
     expect(web).toContain("connect-src 'self';");
     expect(android).toContain("connect-src 'self';");
     expect(desktop).toContain("connect-src 'self' ipc: http://ipc.localhost;");
+  });
+});
+
+describe('app links', () => {
+  const site = NATIVE_APP.productionOrigin;
+  const local = 'http://localhost:4180';
+  it('claims the same pages in the Android manifest as in the web app', () => {
+    const manifest = readFileSync(
+      new URL('../../apps/mobile/android/app/src/main/AndroidManifest.xml', import.meta.url),
+      'utf8',
+    );
+    const filter = /<intent-filter android:autoVerify="true">([\s\S]*?)<\/intent-filter>/.exec(
+      manifest,
+    )![1]!;
+    const values = (name: string) =>
+      [...filter.matchAll(new RegExp('android:' + name + '="([^"]+)"', 'g'))].map((m) => m[1]);
+    // Verification fails as a whole when the filter names another scheme or host.
+    expect(values('scheme')).toEqual(['https']);
+    expect(values('host')).toEqual(['${appLinkHost}']);
+    expect(values('path')).toEqual([...APP_LINK_SECTIONS]);
+    expect(values('pathPrefix')).toEqual(APP_LINK_SECTIONS.map((section) => section + '/'));
+  });
+  it('only claims pages that exist', () => {
+    for (const section of APP_LINK_SECTIONS)
+      expect(
+        existsSync(new URL('../../apps/web/src/app' + section, import.meta.url)),
+        section,
+      ).toBe(true);
+  });
+  it('turns our links into addresses inside the app and refuses all others', () => {
+    expect(appLinkPath(site + '/movies/550-fight-club?tab=cast#top', local)).toBe(
+      '/movies/550-fight-club?tab=cast#top',
+    );
+    expect(appLinkPath(site + '/lists', local)).toBe('/lists');
+    expect(appLinkPath(local + '/u/ada', local)).toBe('/u/ada');
+    for (const link of [
+      site + '/',
+      site + '/api/auth/login?returnTo=/movies',
+      site + '/auth/app-return?code=x',
+      site + '/alpha/enter?ticket=x',
+      site + '/settings?section=account',
+      site + '/listsother',
+      site + '/movies/../api/auth/login',
+      'http://taleshelf.app/movies',
+      'https://taleshelf.app.evil.example/movies',
+      'https://taleshelf.app@evil.example/movies',
+      NATIVE_APP.scheme + ':/auth/callback?code=x',
+      'javascript:alert(1)',
+      'nonsense',
+    ])
+      expect(appLinkPath(link, local), link).toBeNull();
+  });
+  it('vouches for the released app only', () => {
+    const [statement] = androidAssetLinks();
+    expect(statement!.target.package_name).toBe('app.taleshelf');
+    expect(statement!.target.sha256_cert_fingerprints[0]).toMatch(
+      /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/,
+    );
+    expect(appleAppSiteAssociation('')).toBeNull();
+    expect(appleAppSiteAssociation('not a team')).toBeNull();
+    const [apple] = appleAppSiteAssociation('AB12CD34EF')!.applinks.details;
+    expect(apple!.appIDs).toEqual(['AB12CD34EF.app.taleshelf']);
+    expect(apple!.components).toContainEqual({ '/': '/movies/*' });
   });
 });
 
