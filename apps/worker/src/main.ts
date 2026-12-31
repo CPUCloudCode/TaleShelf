@@ -8,10 +8,11 @@ import {
   mailRetention,
 } from '@taleshelf/config';
 import { createDatabase, refreshMediaStats } from '@taleshelf/database';
-import { TmdbProvider, persistTitle, tmdbGate } from '@taleshelf/metadata';
+import { TmdbProvider, tmdbGate } from '@taleshelf/metadata';
 import { writeFile, unlink } from 'node:fs/promises';
 import { createTransport } from 'nodemailer';
 import { ANALYTICS_CRON } from '@taleshelf/utils';
+import { refreshMetadata } from './metadata-refresh.js';
 import { refreshPopularity } from './popularity.js';
 import { refreshAnalytics } from './analytics.js';
 import { startTransfers } from './transfers/worker.js';
@@ -61,22 +62,14 @@ const worker = new Worker(
       log.info('Metadata sync inactive: TMDB_ACCESS_TOKEN is not configured');
       return;
     }
-    const references = await db.externalReference.findMany({
-      where: {
-        provider: 'tmdb',
-        media: { metadataUpdatedAt: { lt: new Date(Date.now() - 6 * 3600000) } },
-      },
-      take: 50,
-      orderBy: { media: { metadataUpdatedAt: 'asc' } },
+    const result = await refreshMetadata({
+      db,
+      provider,
+      log,
+      language: env.TMDB_LANGUAGE,
+      region: env.TMDB_REGION,
     });
-    for (const reference of references) {
-      // Full details also refresh credits and box-office data used by personal statistics.
-      const title = await provider.fullDetail(reference.type, reference.externalId);
-      await persistTitle(db, reference.type, title, env.TMDB_LANGUAGE, env.TMDB_REGION, {
-        full: true,
-      });
-    }
-    log.info({ updated: references.length }, 'Metadata refresh completed');
+    log.info(result, 'Metadata refresh completed');
   },
   { connection, concurrency: 1 },
 );

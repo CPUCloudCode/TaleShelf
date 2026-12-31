@@ -8,6 +8,7 @@ import {
   type ProviderFullTitle,
   type TmdbProvider,
 } from '@taleshelf/metadata';
+import { goneFromTmdb } from './metadata-refresh.js';
 import { lookupShow, matchAirTimes, showEpisodes } from './tvmaze.js';
 
 /**
@@ -399,7 +400,8 @@ export async function refreshTrackedMovies(context: Context, mediaIds?: string[]
 
 /**
  * Availability snapshots for titles that have none or an old one; library titles first. Uses
- * TMDB's small per-title watch-provider endpoint.
+ * TMDB's small per-title watch-provider endpoint. Titles that TMDB deleted keep their last snapshot
+ * and are asked again after a week like all others.
  */
 export async function backfillAvailability(context: Context, limit = 120) {
   const { db, provider, log } = context;
@@ -411,6 +413,7 @@ export async function backfillAvailability(context: Context, limit = 120) {
     ORDER BY (s."mediaId" IS NULL), m."watchProvidersAt" ASC NULLS FIRST, m."popularity" DESC NULLS LAST
     LIMIT ${limit}`;
   let updated = 0;
+  let gone = 0;
   for (const row of rows) {
     try {
       const results = await provider.watchProviderResults(row.type, row.externalId);
@@ -423,11 +426,16 @@ export async function backfillAvailability(context: Context, limit = 120) {
       });
       updated++;
     } catch (error) {
+      if (goneFromTmdb(error)) {
+        await db.media.update({ where: { id: row.id }, data: { watchProvidersAt: new Date() } });
+        gone++;
+        continue;
+      }
       log.warn(
         { mediaId: row.id, errorType: error instanceof Error ? error.name : 'unknown' },
         'Availability backfill failed',
       );
     }
   }
-  return { candidates: rows.length, updated };
+  return { candidates: rows.length, updated, gone };
 }
