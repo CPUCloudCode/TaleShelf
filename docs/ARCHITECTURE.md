@@ -100,7 +100,7 @@ Addition November 10, 2026: [import/export](DATA_TRANSFERS.md) uses a PostgreSQL
 
 Notification jobs contain a recipient ID. Before sending, the narrowly limited function `taleshelf_mail_recipient` checks the account, the current verified address and the opt-in, without giving the worker direct access to the user table. Unbound legacy jobs and mails older than seven days are discarded; a regular cleanup removes old jobs even if nothing else is sent. Account deletion removes matching waiting jobs.
 
-A provider adapter uses a server-side bearer token exclusively. Zod validates responses. Cache keys contain media type, language, region and page. Discovery: 15 minutes. Details: 6 hours. Short timeouts, limited retries with backoff for 429/5xx; no retry of 401/403. Normalized data is stored locally, personal data never goes to TMDB. An hourly BullMQ job refreshes at most 50 outdated titles; unique job IDs and upserts make repetitions safe. Without a TMDB token, the interface shows an honest configuration state and imports no invented movies.
+A provider adapter uses a server-side bearer token exclusively. Zod validates responses. Cache keys contain media type, language, region and page. Discovery: 15 minutes. Details: 6 hours. Short timeouts, limited retries with backoff for 429/5xx; no retry of 401/403. Normalized data is stored locally, personal data never goes to TMDB. An hourly BullMQ job refreshes at most 50 outdated titles, the oldest first; unique job IDs and upserts make repetitions safe. A title that TMDB deleted keeps its stored data and moves to the end of the line, so it does not hold up the others. Without a TMDB token, the interface shows an honest configuration state and imports no invented movies.
 
 ### Watch calendar (November 12, 2026)
 
@@ -110,7 +110,7 @@ A provider adapter uses a server-side bearer token exclusively. Zod validates re
 - **Air times** (optional, `TVMAZE_ENABLED`): TVmaze matching through the IMDb/TVDB ID (`Media.tvmazeId`), exact air time in `Episode.airsAt`. Only applied if the time is known and the date differs by ≤ 1 day; only show IDs are sent. Without a time, the TMDB date applies. An exact time determines the calendar day in the account's time zone.
 - **Season charts** (daily; previous, current and next season following the AniChart scheme winter/spring/summer/fall): show premieres of the season plus the most popular shows with episodes in the season, sorted together by TMDB popularity and classified as `NEW`, `RETURNING` or `CONTINUING` (`CalendarSeasonEntry`). News, talk and soap formats are excluded. Older seasons are kept as an archive.
 - **Movie releases** (daily): for each country in use (server region and confirmed account countries from `StreamingRegionSignal`), theatrical (release type 2/3) and digital releases (type 4) with the country's own date, three weeks back and four months ahead (`CalendarRelease`). The API requests a new country once.
-- **Availability** (every 10 min): backfill of the provider snapshots through TMDB's small `watch/providers` endpoint, library titles first.
+- **Availability** (every 10 min): backfill of the provider snapshots through TMDB's small `watch/providers` endpoint, library titles first. Titles that TMDB deleted are asked again after a week.
 
 ## Security and operating decisions
 

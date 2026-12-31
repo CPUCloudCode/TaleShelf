@@ -12,6 +12,42 @@ const issuer = process.env.E2E_ISSUER ?? 'http://localhost:4181/realms/taleshelf
 if (!['localhost', '127.0.0.1'].includes(new URL(issuer).hostname))
   throw new Error('Cleanup is restricted to local test identities.');
 const db = createDatabase(process.env.DATABASE_URL);
+/**
+ * The tests delete their accounts through the app, and the proposals go with them. Nothing links a
+ * book to its test anymore, so it takes all of these: the title says E2E, only test authors wrote
+ * it and nobody uses it.
+ */
+async function removeTestBooks(tx) {
+  const testAuthor = (name) => /^(E2E Autorin|Erika Testerin)( |$)/.test(name);
+  const unused = await tx.bookWork.findMany({
+    where: {
+      OR: [{ title: { contains: 'E2E ' } }, { title: { contains: 'E2E-' } }],
+      entries: { none: {} },
+      reviews: { none: {} },
+      contributions: { none: {} },
+      listItems: { none: {} },
+      publicListItems: { none: {} },
+      shelfItems: { none: {} },
+      adaptations: { none: {} },
+      communityReferences: { none: {} },
+    },
+    select: { id: true, authors: true },
+  });
+  const ids = unused
+    .filter((work) => work.authors.length && work.authors.every(testAuthor))
+    .map((work) => work.id);
+  await tx.bookEdition.deleteMany({ where: { workId: { in: ids } } });
+  await tx.bookWorkRedirect.deleteMany({ where: { targetId: { in: ids } } });
+  const { count } = await tx.bookWork.deleteMany({ where: { id: { in: ids } } });
+  const authors = await tx.bookAuthor.findMany({
+    where: { works: { none: {} }, contributions: { none: {} } },
+    select: { id: true, name: true },
+  });
+  await tx.bookAuthor.deleteMany({
+    where: { id: { in: authors.filter(({ name }) => testAuthor(name)).map(({ id }) => id) } },
+  });
+  return count;
+}
 try {
   const result = await db.$transaction(async (tx) => {
     const where = { issuer, subject: { in: subjects } };
@@ -58,9 +94,13 @@ try {
     await tx.reviewComment.deleteMany({
       where: { review: { authorId: { in: fixtures.map((fixture) => fixture.id) } } },
     });
-    return tx.user.deleteMany({ where });
+    const users = await tx.user.deleteMany({ where });
+    const books = await removeTestBooks(tx);
+    return { count: users.count, books };
   });
-  console.log('Removed ' + result.count + ' local E2E application profiles.');
+  console.log(
+    `Removed ${result.count} local E2E application profiles and ${result.books} test books.`,
+  );
 } finally {
   await db.$disconnect();
 }

@@ -241,7 +241,11 @@ node --env-file=.env node_modules/turbo/bin/turbo run dev
 
 The host web server runs at http://localhost:3000, the API at http://localhost:4000. For sign-in tests the gateway origin `:4180` stays the default, because the entire app origin has to be consistent.
 
-Without a TMDB configuration, tests tagged `@tmdb` are skipped. Tests tagged `@openlibrary` need `E2E_EXTERNAL_PROVIDERS=true`. For a release acceptance run set `E2E_REQUIRE_METADATA=true` and `E2E_EXTERNAL_PROVIDERS=true`; missing providers then count as failures. The suite only creates its own test accounts and removes them again.
+Without a TMDB configuration, tests tagged `@tmdb` are skipped. Tests tagged `@openlibrary` need `E2E_EXTERNAL_PROVIDERS=true`. For a release acceptance run set `E2E_REQUIRE_METADATA=true` and `E2E_EXTERNAL_PROVIDERS=true`; missing providers then count as failures. The suite only creates its own test accounts and removes them from Keycloak again. Their profiles and the test books stay in the local database until you remove them after a run:
+
+```powershell
+docker compose run --rm --no-deps -v ./test-results/identity-subjects.json:/tmp/taleshelf-e2e-subjects.json:ro dbtools scripts/cleanup-e2e.mjs
+```
 
 The toolchain is also available as a Docker image:
 
